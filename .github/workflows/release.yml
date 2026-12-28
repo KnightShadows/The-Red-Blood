@@ -62,7 +62,7 @@ jobs:
         run: |
           mkdir -p dist
           blood build blood_anything.main -o "dist/blood-anything"
-          cp README.md LICENSE dist/
+          cp README.md LICENSE-MIT LICENSE-APACHE dist/
           cp -r skills dist/
           tar -czf "blood-anything-${GITHUB_REF_NAME}-${{ matrix.target }}.tar.gz" -C dist .
 
@@ -76,7 +76,8 @@ jobs:
           mkdir dist
           blood build blood_anything.main -o dist\blood-anything.exe
           copy README.md dist\
-          copy LICENSE dist\
+          copy LICENSE-MIT dist\
+          copy LICENSE-APACHE dist\
           xcopy /E /I skills dist\skills
           powershell -NoProfile -Command "Compress-Archive -Path dist\* -DestinationPath 'blood-anything-%GITHUB_REF_NAME%-${{ matrix.target }}.zip' -Force"
 

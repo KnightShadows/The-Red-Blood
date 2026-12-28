@@ -77,6 +77,6 @@ blood build blood_anything.main -o blood-anything.exe
 Dual-licensed under your option of:
 
 - **MIT License** ([`LICENSE-MIT`](LICENSE-MIT))
-- **GNU Affero General Public License v3.0** ([`LICENSE`](LICENSE))
+- **Apache License, Version 2.0** ([`LICENSE-APACHE`](LICENSE-APACHE))
 
-SPDX identifier: `MIT OR AGPL-3.0-only`
+SPDX identifier: `MIT OR Apache-2.0`
