@@ -1,0 +1,110 @@
+namespace blood_anything
+
+/// SplitMix64 PRNG for fast, well-distributed deterministic differential fuzzing.
+@overflow(wrap)
+fn next_rand(state: u64) -> (u64, u64) {
+    let next_state = state + 0x9e3779b97f4a7c15u64
+    let z = next_state
+    z = (z ^ (z >> 30u64)) * 0xbf58476d1ce4e5b9u64
+    z = (z ^ (z >> 27u64)) * 0x94d049bb133111ebu64
+    (next_state, z ^ (z >> 31u64))
+}
+
+/// Generates deterministic structure-aware string arguments covering boundary cases.
+pub fn generate_fuzz_args(seed: u64, count: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    let corpus: Vec<str> = [
+        "[\"\"]",
+        "[\"x\"]",
+        "[\"   \"]",
+        "[\"Alpha Beta\"]",
+        "[\"  spaced   words  \"]",
+        "[\"Core__Tag--v2!\"]",
+        "[\"multi\\nline\\tvalue\"]",
+        "[\"mix/of:symbols.here\"]",
+        "[\"000-999-OK\"]",
+        "[\"UPPER_lower_123\"]",
+    ]
+    let st = seed
+    for i in 0..count {
+        if i < corpus.len() {
+            out.push(corpus[i].clone())
+        } else {
+            let (s1, r1) = next_rand(st)
+            st = s1
+            let len = (r1 % 24u64) + 1u64
+            let b = std.bytes.Bytes.with_capacity(len)
+            let alphabet = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_ /:.!\t"
+            let alen = alphabet.len()
+            for _ in 0..len {
+                let (s2, r2) = next_rand(st)
+                st = s2
+                let idx = r2 % alen
+                b.push_byte(alphabet.byte(idx))
+            }
+            let s = b.to_str() ?? "tag"
+            out.push("[${json_quote(s)}]")
+        }
+    }
+    out
+}
+
+pub fn run_fuzz(port_dir: str, count: u64, seed: u64, port_cmd_override: str, timeout_ms: u64) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let manifest = try { read_manifest(port_dir)? } catch {
+        AppError { msg } => {
+            std.sys.Stdio.eprintln("blood-anything fuzz: $msg")
+            return 1u8
+        }
+    }
+    let port_cmd = if !port_cmd_override.is_empty() {
+        port_cmd_override.clone()
+    } else if !manifest.port_cmd.is_empty() {
+        manifest.port_cmd.clone()
+    } else {
+        "blood run --dev"
+    }
+
+    let cases = generate_fuzz_args(seed, count)
+    let passed: u64 = 0
+    for idx in 0..cases.len() {
+        let args_json = cases[idx]
+        let orig_call = HarnessCall {
+            cmd_prefix: manifest.original_cmd.clone(),
+            args_json: args_json.clone(),
+            port_dir: port_dir.clone(),
+            tmp_name: ".ba-fuzz-orig.json",
+            timeout_ms,
+        }
+        let orig = try { run_harness_cmd(orig_call)? } catch {
+            AppError { msg } => {
+                std.sys.Stdio.eprintln("blood-anything fuzz: original failed on input $idx: $msg")
+                return 1u8
+            }
+        }
+        let port_call = HarnessCall {
+            cmd_prefix: port_cmd.clone(),
+            args_json: args_json.clone(),
+            port_dir: port_dir.clone(),
+            tmp_name: ".ba-fuzz-port.json",
+            timeout_ms,
+        }
+        let port = try { run_harness_cmd(port_call)? } catch {
+            AppError { msg } => {
+                std.sys.Stdio.eprintln("blood-anything fuzz: port failed on input $idx: $msg")
+                return 1u8
+            }
+        }
+        let ok_exit = exit_code_of(orig.status) == exit_code_of(port.status)
+        let ok_out = compare_output(orig.stdout, port.stdout, manifest.comparison)
+        if !ok_exit || !ok_out {
+            out_line("fail  fuzz input #${idx + 1} ($args_json)")
+            out_line("  original (exit ${exit_code_of(orig.status)}): ${orig.stdout}")
+            out_line("  port     (exit ${exit_code_of(port.status)}): ${port.stdout}")
+            out_line("  passed before failure: $passed/${cases.len()}")
+            return 1u8
+        }
+        passed += 1
+    }
+    out_line("pass  held-out  $passed fresh inputs match the original (seed $seed)")
+    0u8
+}

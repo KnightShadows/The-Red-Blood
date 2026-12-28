@@ -1,0 +1,61 @@
+namespace blood_anything
+
+pub fn run_record(port_dir: str, timeout_ms: u64) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let manifest = try { read_manifest(port_dir)? } catch {
+        AppError { msg } => {
+            std.sys.Stdio.eprintln("blood-anything record: $msg")
+            return 1u8
+        }
+    }
+    let inputs = try { read_inputs(port_dir)? } catch {
+        AppError { msg } => {
+            std.sys.Stdio.eprintln("blood-anything record: $msg")
+            return 1u8
+        }
+    }
+    if inputs.len() == 0 {
+        std.sys.Stdio.eprintln("blood-anything record: no inputs found in $port_dir/inputs.jsonl")
+        return 1u8
+    }
+    if manifest.original_cmd.is_empty() {
+        std.sys.Stdio.eprintln("blood-anything record: manifest.json missing original_cmd")
+        return 1u8
+    }
+
+    let lines: Vec<str> = []
+    for inp in inputs {
+        let call = HarnessCall {
+            cmd_prefix: manifest.original_cmd.clone(),
+            args_json: inp.args_json.clone(),
+            port_dir: port_dir.clone(),
+            tmp_name: ".ba-tmp-args.json",
+            timeout_ms,
+        }
+        let out_res = try { run_harness_cmd(call)? } catch {
+            AppError { msg } => {
+                std.sys.Stdio.eprintln("blood-anything record: error running case ${inp.id}: $msg")
+                return 1u8
+            }
+        }
+        let rec = CaseRecord {
+            id: inp.id.clone(),
+            args_json: inp.args_json.clone(),
+            stdout: normalize_newlines(out_res.stdout),
+            stderr: normalize_newlines(out_res.stderr),
+            exit_code: exit_code_of(out_res.status),
+            elapsed_ms: out_res.elapsed_ms,
+        }
+        lines.push(format_case_jsonl(rec))
+    }
+
+    let payload = std.text.join(lines, "\n")
+    let out_path = std.path.join(port_dir, "cases.jsonl")
+    try { write_file_str(out_path, "$payload\n")? } catch {
+        AppError { msg } => {
+            std.sys.Stdio.eprintln("blood-anything record: $msg")
+            return 1u8
+        }
+    }
+    out_line("Recorded ${lines.len()} cases to $out_path")
+    0u8
+}

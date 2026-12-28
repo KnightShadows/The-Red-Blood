@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  check-and-test:
+    name: Check, Lint & Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15, windows-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Clang (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang lld
+
+      - name: Install Blood (POSIX)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          curl -fsSL https://blood-lang.org/install.sh | sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      - name: Install LLVM & Blood (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install llvm -y --no-progress
+          echo "C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          Invoke-WebRequest -Uri https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.ps1 -OutFile install.ps1
+          pwsh -ExecutionPolicy Bypass -File install.ps1 -Version 0.0.25
+          echo "$env:LOCALAPPDATA\Programs\Blood\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Setup Node.js (for selftest)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Blood version
+        run: blood --version
+
+      - name: Check
+        run: blood check
+
+      - name: Lint
+        run: blood lint
+
+      - name: Test
+        run: blood test --engine native
+
+      - name: Build & Selftest (POSIX)
+        if: runner.os != 'Windows'
+        run: |
+          blood build blood_anything.main -o ./blood-anything
+          ./blood-anything doctor || true
+          ./blood-anything selftest --temp ./selftest-tmp
+
+      - name: Build & Selftest (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS=%%i"
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat"
+          set "PATH=C:\Program Files\LLVM\bin;%PATH%"
+          blood build blood_anything.main -o blood-anything.exe
+          blood-anything.exe doctor || ver >nul
+          blood-anything.exe selftest --temp selftest-tmp

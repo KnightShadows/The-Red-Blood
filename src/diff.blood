@@ -1,0 +1,90 @@
+namespace blood_anything
+
+pub fn evaluate_diff(port_dir: str, port_cmd_override: str, timeout_ms: u64) -> DiffSummary needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { AppError } {
+    let manifest = read_manifest(port_dir)?
+    let cases = read_cases(port_dir)?
+    if cases.len() == 0 {
+        fail fail_msg("no recorded cases in $port_dir/cases.jsonl (run record first)")
+    }
+    let port_cmd = if !port_cmd_override.is_empty() {
+        port_cmd_override.clone()
+    } else if !manifest.port_cmd.is_empty() {
+        manifest.port_cmd.clone()
+    } else {
+        "blood run --dev"
+    }
+
+    let matched: u64 = 0
+    let failed: u64 = 0
+    let first_detail = ""
+
+    for c in cases {
+        let call = HarnessCall {
+            cmd_prefix: port_cmd.clone(),
+            args_json: c.args_json.clone(),
+            port_dir: port_dir.clone(),
+            tmp_name: ".ba-tmp-port-args.json",
+            timeout_ms,
+        }
+        let out = run_harness_cmd(call)?
+        let got_exit = exit_code_of(out.status)
+        let got_out = normalize_newlines(out.stdout)
+        let got_err = normalize_newlines(out.stderr)
+        let ok_exit = got_exit == c.exit_code
+        let ok_out = compare_output(c.stdout, got_out, manifest.comparison)
+        let ok_err = compare_output(c.stderr, got_err, manifest.comparison)
+
+        if ok_exit && ok_out && ok_err {
+            matched += 1
+        } else {
+            failed += 1
+            if first_detail.is_empty() {
+                if !ok_exit {
+                    first_detail = "- ${c.id} (${c.args_json}): exit_code expected ${c.exit_code}, got $got_exit"
+                } else if !ok_out {
+                    let mm = find_first_mismatch(normalize_newlines(c.stdout), got_out, "stdout")
+                    match mm {
+                        .Some(m) => {
+                            first_detail = "- ${c.id} (${c.args_json}): stdout mismatch at line ${m.line}, col ${m.col} (byte ${m.index})\n  expected: ${m.expected_snippet}\n  got:      ${m.got_snippet}"
+                        },
+                        .None => {
+                            first_detail = "- ${c.id} (${c.args_json}): stdout mismatch"
+                        },
+                    }
+                } else {
+                    let mm = find_first_mismatch(normalize_newlines(c.stderr), got_err, "stderr")
+                    match mm {
+                        .Some(m) => {
+                            first_detail = "- ${c.id} (${c.args_json}): stderr mismatch at line ${m.line}, col ${m.col} (byte ${m.index})\n  expected: ${m.expected_snippet}\n  got:      ${m.got_snippet}"
+                        },
+                        .None => {
+                            first_detail = "- ${c.id} (${c.args_json}): stderr mismatch"
+                        },
+                    }
+                }
+            }
+        }
+    }
+
+    DiffSummary {
+        total: cases.len(),
+        matched,
+        failed,
+        first_detail,
+    }
+}
+
+pub fn run_diff(port_dir: str, port_cmd_override: str, timeout_ms: u64) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let summary = try { evaluate_diff(port_dir, port_cmd_override, timeout_ms)? } catch {
+        AppError { msg } => {
+            std.sys.Stdio.eprintln("blood-anything diff: $msg")
+            return 1u8
+        }
+    }
+    out_line("${summary.matched}/${summary.total} cases match")
+    if summary.failed == 0 {
+        return 0u8
+    }
+    out_line(summary.first_detail)
+    1u8
+}

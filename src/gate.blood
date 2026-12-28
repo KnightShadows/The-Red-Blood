@@ -1,0 +1,83 @@
+namespace blood_anything
+
+pub fn run_gate(port_dir: str, fuzz_count: u64, skip_lint: bool, port_cmd_override: str, timeout_ms: u64) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    out_line("blood-anything gate: $port_dir")
+    let ok = true
+
+    // 1. Recording exists
+    let cases_path = std.path.join(port_dir, "cases.jsonl")
+    if !path_exists(cases_path) {
+        out_line("fail  recording   missing cases.jsonl (run record first)")
+        return 1u8
+    }
+    out_line("pass  recording   cases.jsonl present")
+
+    // 2. blood check
+    let chk = try { run_shell("blood check", port_dir, timeout_ms)? } catch {
+        AppError { msg } => {
+            out_line("fail  check       $msg")
+            return 1u8
+        }
+    }
+    if exit_code_of(chk.status) == 0u8 {
+        out_line("pass  check       blood check ok")
+    } else {
+        out_line("fail  check       blood check failed\n${chk.stderr}${chk.stdout}")
+        ok = false
+    }
+
+    // 3. blood lint (optional)
+    if !skip_lint {
+        let lnt = try { run_shell("blood lint", port_dir, timeout_ms)? } catch {
+            AppError { msg } => {
+                out_line("fail  lint        $msg")
+                return 1u8
+            }
+        }
+        if exit_code_of(lnt.status) == 0u8 {
+            out_line("pass  lint        blood lint ok")
+        } else {
+            out_line("fail  lint        blood lint failed\n${lnt.stderr}${lnt.stdout}")
+            ok = false
+        }
+    }
+
+    // 4. blood test
+    let tst = try { run_shell("blood test", port_dir, timeout_ms)? } catch {
+        AppError { msg } => {
+            out_line("fail  tests       $msg")
+            return 1u8
+        }
+    }
+    if exit_code_of(tst.status) == 0u8 {
+        out_line("pass  tests       blood test ok")
+    } else {
+        out_line("fail  tests       blood test failed\n${tst.stderr}${tst.stdout}")
+        ok = false
+    }
+
+    // 5. diff replay
+    let dcode = run_diff(port_dir, port_cmd_override, timeout_ms)
+    if dcode == 0u8 {
+        out_line("pass  replay      all recorded cases match")
+    } else {
+        out_line("fail  replay      output mismatch")
+        ok = false
+    }
+
+    // 6. fuzz held-out
+    if fuzz_count > 0 && ok {
+        let fcode = run_fuzz(port_dir, fuzz_count, 42u64, port_cmd_override, timeout_ms)
+        if fcode != 0u8 {
+            ok = false
+        }
+    }
+
+    if ok {
+        out_line("\nGate passed.")
+        0u8
+    } else {
+        out_line("\nGate failed.")
+        1u8
+    }
+}

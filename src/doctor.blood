@@ -1,0 +1,54 @@
+namespace blood_anything
+
+pub fn run_doctor() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio } {
+    out_line("blood-anything doctor")
+    out_line("---------------------")
+
+    let required_ok = true
+    let blood_found = check_tool("blood", "blood", "Blood compiler (required)")
+    if !blood_found {
+        required_ok = false
+    }
+    let _ = check_tool("clang", "clang", "C compiler / Blood backend")
+    let _ = check_tool("lld-link", "lld-link", "LLVM linker (faster native Windows builds)")
+
+    out_line("\nSource language runtimes:")
+    let node_ok = check_tool("node", "node", "TypeScript / JavaScript adapter")
+    let py_ok = check_tool("python3", "python3", "Python adapter")
+    if !py_ok {
+        let _ = check_tool("python", "python", "Python adapter (fallback)")
+    }
+    let rust_ok = check_tool("rustc", "rustc", "Rust adapter")
+    let _ = check_tool("cargo", "cargo", "Rust Cargo projects")
+    let _ = check_tool("rattle", "rattle", "Rattle (.rt) compiler (optional)")
+    let _ = check_tool("go", "go", "Go adapter (optional)")
+    let _ = check_tool("zig", "zig", "Zig adapter (optional)")
+    let _ = check_tool("gcc", "gcc", "C/C++ adapter (optional)")
+    let _ = check_tool("igris", "igris", "Fast code search (optional)")
+
+    out("\n")
+    if required_ok && (node_ok || py_ok || rust_ok) {
+        out_line("Ready. Run: blood-anything analyze .")
+        return 0u8
+    }
+    if !required_ok {
+        out_line("Missing required Blood compiler. Install from https://github.com/anomalyco/blood")
+        return 1u8
+    }
+    out_line("Blood is ready; install node, python3, or rustc for source language adapters.")
+    0u8
+}
+
+fn check_tool(label: str, bin: str, role: str) -> bool needs { std.sys.Env, std.sys.Process, std.sys.Stdio } {
+    let found = find_program(bin)
+    match found {
+        .Some(path) => {
+            out_line("  [ok]   $label -> $path ($role)")
+            true
+        },
+        .None => {
+            out_line("  [miss] $label ($role)")
+            false
+        },
+    }
+}

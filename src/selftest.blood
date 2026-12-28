@@ -1,0 +1,72 @@
+namespace blood_anything
+
+/// Original differential verifier self-test using `normalizeTag(text)`:
+///   - Recorded seed cases only cover already-normalized/simple tags (`"Release"`, `"core"`).
+///   - A flawed implementation only lowercases and trims (`trim().toLowerCase()`), missing
+///     internal separator/whitespace collapsing.
+///   - Differential fuzzing must catch the flawed port and accept the complete port.
+pub fn run_selftest(temp_dir: str, timeout_ms: u64) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let dir = if temp_dir.is_empty() { ".blood-anything-selftest" } else { temp_dir }
+    out_line("blood-anything selftest (workspace: $dir)")
+
+    let res = try {
+        mkdir_all(dir)?
+        let ref_js = """
+import fs from 'node:fs';
+const args = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const raw = String(args[0] ?? '');
+const out = raw.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+process.stdout.write(JSON.stringify(out));
+"""
+        let flawed_js = """
+import fs from 'node:fs';
+const args = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const raw = String(args[0] ?? '');
+const out = raw.trim().toLowerCase();
+process.stdout.write(JSON.stringify(out));
+"""
+        write_file_str(std.path.join(dir, "ref_tag.mjs"), ref_js)?
+        write_file_str(std.path.join(dir, "flawed_tag.mjs"), flawed_js)?
+        write_file_str(std.path.join(dir, "valid_tag.mjs"), ref_js)?
+        write_file_str(std.path.join(dir, "inputs.jsonl"), "{\"id\":\"seed-1\",\"args\":[\"Release\"]}\n{\"id\":\"seed-2\",\"args\":[\"  core  \"]}\n")?
+        let manifest = "{\"name\":\"normalizeTag\",\"lang\":\"ts\",\"source_file\":\"ref_tag.mjs\",\"entry\":\"normalizeTag\",\"repo_root\":\".\",\"original_cmd\":\"node ref_tag.mjs\",\"port_cmd\":\"node valid_tag.mjs\",\"comparison\":\"exact\"}\n"
+        write_file_str(std.path.join(dir, "manifest.json"), manifest)?
+        ()
+    } catch {
+        AppError { msg } => {
+            std.sys.Stdio.eprintln("blood-anything selftest: setup failed: $msg")
+            return 1u8
+        }
+    }
+    let _ = res
+
+    let rcode = run_record(dir, timeout_ms)
+    if rcode != 0u8 {
+        std.sys.Stdio.eprintln("selftest failed: record returned non-zero")
+        return 1u8
+    }
+
+    let flawed_diff = run_diff(dir, "node flawed_tag.mjs", timeout_ms)
+    if flawed_diff != 0u8 {
+        std.sys.Stdio.eprintln("selftest unexpected: flawed port failed seed cases before fuzzing")
+        return 1u8
+    }
+
+    out_line("\n[selftest 1/2] Testing incomplete port (trim+lowercase only) under fuzz...")
+    let flawed_fuzz = run_fuzz(dir, 12u64, 13u64, "node flawed_tag.mjs", timeout_ms)
+    if flawed_fuzz == 0u8 {
+        std.sys.Stdio.eprintln("SELFTEST FAILED: fuzz did not catch the incomplete port!")
+        return 1u8
+    }
+    out_line("  [ok] fuzz caught the incomplete port.")
+
+    out_line("\n[selftest 2/2] Testing complete port under diff + fuzz...")
+    let valid_diff = run_diff(dir, "node valid_tag.mjs", timeout_ms)
+    let valid_fuzz = run_fuzz(dir, 20u64, 13u64, "node valid_tag.mjs", timeout_ms)
+    if valid_diff == 0u8 && valid_fuzz == 0u8 {
+        out_line("\nSelftest PASSED: verifier caught the incomplete port and accepted the complete port.")
+        return 0u8
+    }
+    std.sys.Stdio.eprintln("SELFTEST FAILED: complete port did not pass!")
+    1u8
+}
