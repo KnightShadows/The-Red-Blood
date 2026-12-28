@@ -1,6 +1,10 @@
-# Blood Anything
+<p align="center">
+  <img src="assets/logo.png" width="144" height="144" alt="Blood Anything logo">
+</p>
 
-**Differential migration and verification harness for porting code to Blood.**
+<h1 align="center">Blood Anything</h1>
+
+<p align="center"><b>Differential migration and verification harness for porting code to Blood.</b></p>
 
 **Blood Anything** is a fast, local-first CLI tool and coding-agent skill written in **100% Blood**. It helps you migrate functions from **Rust**, **Python**, and **TypeScript/JavaScript** into the [Blood](https://github.com/anomalyco/blood) language with deterministic replay, hash-accelerated diffing, and SplitMix64 differential fuzzing.
 
