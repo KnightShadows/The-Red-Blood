@@ -1,63 +1,59 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Blood Anything">
   <defs>
-    <linearGradient id="leftFace" x1="0.15" y1="0.05" x2="0.85" y2="0.95">
+    <linearGradient id="dropCore" x1="0.2" y1="0.05" x2="0.85" y2="0.95">
       <stop offset="0%" stop-color="#e11d48"/>
-      <stop offset="55%" stop-color="#9f1239"/>
-      <stop offset="100%" stop-color="#4c0519"/>
+      <stop offset="42%" stop-color="#9f1239"/>
+      <stop offset="85%" stop-color="#4c0519"/>
+      <stop offset="100%" stop-color="#22020b"/>
     </linearGradient>
-    <linearGradient id="rightFace" x1="0.1" y1="0" x2="0.9" y2="1">
-      <stop offset="0%" stop-color="#1f1f23"/>
-      <stop offset="52%" stop-color="#111114"/>
-      <stop offset="100%" stop-color="#070709"/>
+    <linearGradient id="dropShadow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2b040f"/>
+      <stop offset="100%" stop-color="#090204"/>
     </linearGradient>
-    <linearGradient id="edgeCrimson" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fda4af"/>
-      <stop offset="45%" stop-color="#f43f5e"/>
-      <stop offset="100%" stop-color="#881337"/>
+    <linearGradient id="rimLight" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#fda4af" stop-opacity="0.85"/>
+      <stop offset="48%" stop-color="#f43f5e" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#4c0519" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="edgeSteel" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#71717a"/>
-      <stop offset="50%" stop-color="#3f3f46"/>
-      <stop offset="100%" stop-color="#18181b"/>
-    </linearGradient>
+    <clipPath id="dropClip">
+      <path d="M256 38
+               C256 38 118 206 118 312
+               C118 398 179.8 468 256 468
+               C332.2 468 394 398 394 312
+               C394 206 256 38 256 38 Z"/>
+    </clipPath>
   </defs>
 
-  <!--
-    Architectural split lancet:
-    Left half = molten crimson (Blood)
-    Right half = matte obsidian steel (source target), offset along a surgical diagonal kerf.
-    Conveys precision differential porting with zero cliché icons.
-  -->
+  <!-- Main sculpted blood drop (tall needle-sharp tip, heavy weighted base) -->
+  <path d="M256 38
+           C256 38 118 206 118 312
+           C118 398 179.8 468 256 468
+           C332.2 468 394 398 394 312
+           C394 206 256 38 256 38 Z"
+        fill="url(#dropCore)"/>
 
-  <!-- Left half (crimson monolith, shifted slightly up-left) -->
-  <path d="M236 52
-           L236 426
-           L144 334
-           C124 314 118 286 124 256
-           Z"
-        fill="url(#leftFace)"
-        stroke="url(#edgeCrimson)"
-        stroke-width="2.5"
-        stroke-linejoin="miter"/>
+  <!-- Harsh chiseled right shadow plane -->
+  <g clip-path="url(#dropClip)">
+    <path d="M256 38 L412 180 L412 480 L256 480 Z" fill="url(#dropShadow)" fill-opacity="0.62"/>
+    <!-- Razor spine catching light down the upper peak -->
+    <polygon points="256,38 232,218 256,288 262,218" fill="#fb7185" fill-opacity="0.28"/>
+    <!-- Harsh surgical diagonal cut slicing through the drop -->
+    <polygon points="72,336 440,214 446,232 78,354" fill="#090204"/>
+    <line x1="74" y1="336" x2="440" y2="214" stroke="#ff4d6d" stroke-opacity="0.85" stroke-width="2.5"/>
+  </g>
 
-  <!-- Subtle specular inner bevel along the cut face -->
-  <line x1="234" y1="68" x2="234" y2="412" stroke="#ffe4e6" stroke-opacity="0.38" stroke-width="2"/>
+  <!-- Sharp specular blade edge on the left shoulder -->
+  <path d="M244 74 C210 124 146 218 146 306 C146 346 158 382 178 408"
+        fill="none" stroke="url(#rimLight)" stroke-width="7" stroke-linecap="butt"/>
 
-  <!-- Right half (obsidian steel monolith, shifted slightly down-right) -->
-  <path d="M276 86
-           L388 256
-           C394 286 388 314 368 334
-           L276 460
-           Z"
-        fill="url(#rightFace)"
-        stroke="url(#edgeSteel)"
-        stroke-width="2.5"
-        stroke-linejoin="miter"/>
+  <!-- Thin crimson razor outline -->
+  <path d="M256 38
+           C256 38 118 206 118 312
+           C118 398 179.8 468 256 468
+           C332.2 468 394 398 394 312
+           C394 206 256 38 256 38 Z"
+        fill="none" stroke="#be123c" stroke-width="3"/>
 
-  <!-- Thin crimson core seam peeking through the right blade -->
-  <line x1="278" y1="98" x2="278" y2="444" stroke="#e11d48" stroke-opacity="0.9" stroke-width="3"/>
-
-  <!-- Precision horizontal datum notch bisecting both halves (differential plane) -->
-  <rect x="92" y="254" width="328" height="4" fill="#e11d48" fill-opacity="0.92"/>
-  <rect x="249" y="244" width="14" height="24" transform="rotate(45 256 256)" fill="#09090b" stroke="#f43f5e" stroke-width="3"/>
+  <!-- Crisp detached apex shard below the cut (subtle menace) -->
+  <polygon points="256,478 268,494 256,488 244,494" fill="#9f1239"/>
 </svg>
