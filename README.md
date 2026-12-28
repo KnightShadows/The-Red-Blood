@@ -74,7 +74,7 @@ blood build blood_anything.main -o blood-anything.exe
 
 ## License
 
-Dual-licensed under your option of:
+Copyright (c) 2026 KnightShadows Org. Dual-licensed under your option of:
 
 - **MIT License** ([`LICENSE-MIT`](LICENSE-MIT))
 - **Apache License, Version 2.0** ([`LICENSE-APACHE`](LICENSE-APACHE))
