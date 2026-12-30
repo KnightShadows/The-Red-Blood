@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" width="560" alt="The Red Blood logo">
+  <img src="assets/logo.png" width="220" alt="The Red Blood logo">
 </p>
 
 <p align="center"><b>Complete port of <a href="https://github.com/KnightShadows/Igris">Igris</a> written in 100% <a href="https://blood-lang.org/">Blood</a>.</b></p>
