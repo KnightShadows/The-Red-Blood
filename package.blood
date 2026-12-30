@@ -1,5 +1,0 @@
-Package {
-    name: "blood_anything"
-    entry: "blood_anything.main"
-    version: "0.1.0"
-}
