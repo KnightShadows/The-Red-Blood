@@ -10,10 +10,10 @@
 
 <p align="center">
   <a href="assets/itrb-intro.mp4">
-    <img src="assets/itrb-poster.png" width="840" alt="Watch the itrb introductory video (1080p, 45s)">
+    <img src="assets/itrb-intro.gif" width="840" alt="itrb introductory animation">
   </a>
   <br>
-  <sub><b>&#9654; Watch the 1080p introductory video</b> (<code>assets/itrb-intro.mp4</code> &mdash; 45s, Full HD with original soundtrack)</sub>
+  <sub><b>&#9654; Click for Full HD 1080p MP4 with audio</b> (<code>assets/itrb-intro.mp4</code> &mdash; 45s)</sub>
 </p>
 
 ## Why Blood?
