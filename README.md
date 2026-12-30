@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.jpg" width="560" alt="Blood Anything logo">
+  <img src="assets/logo.png" width="560" alt="The Red Blood logo">
 </p>
 
 <p align="center"><b>Differential migration and verification harness for porting code to Blood.</b></p>
