@@ -1,0 +1,113 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x86_64
+            ext: ""
+          - os: macos-15
+            target: macos-arm64
+            ext: ""
+          - os: windows-latest
+            target: windows-x86_64
+            ext: ".exe"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Clang (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang lld
+
+      - name: Install Blood (POSIX)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          curl -fsSL https://blood-lang.org/install.sh | sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      - name: Install LLVM & Blood (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install llvm -y --no-progress
+          echo "C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          Invoke-WebRequest -Uri https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.ps1 -OutFile install.ps1
+          pwsh -ExecutionPolicy Bypass -File install.ps1 -Version 0.0.25
+          echo "$env:LOCALAPPDATA\Programs\Blood\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Check, Lint & Test
+        run: |
+          blood check
+          blood lint
+          blood test --engine native
+
+      - name: Build release archive (POSIX)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p dist
+          blood build itrb.main -o "dist/itrb"
+          cp README.md LICENSE-MIT LICENSE-APACHE dist/
+          tar -czf "itrb-${GITHUB_REF_NAME}-${{ matrix.target }}.tar.gz" -C dist .
+
+      - name: Build release archive (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS=%%i"
+          call "%VS%\VC\Auxiliary\Build\vcvars64.bat"
+          set "PATH=C:\Program Files\LLVM\bin;%PATH%"
+          mkdir dist
+          blood build itrb.main -o dist\itrb.exe
+          copy README.md dist\
+          copy LICENSE-MIT dist\
+          copy LICENSE-APACHE dist\
+          powershell -NoProfile -Command "Compress-Archive -Path dist\* -DestinationPath 'itrb-%GITHUB_REF_NAME%-${{ matrix.target }}.zip' -Force"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: itrb-${{ matrix.target }}
+          path: |
+            itrb-*.tar.gz
+            itrb-*.zip
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd artifacts
+          sha256sum itrb-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/itrb-*
+            artifacts/SHA256SUMS.txt
