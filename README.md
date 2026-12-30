@@ -16,6 +16,18 @@ The original [Igris](https://github.com/KnightShadows/Igris) combined C++20, a s
 - **Cross-platform:** works on **Windows**, **Linux**, and **macOS** (`cmd.exe`/`where.exe` vs `sh`/`which`).
 - **Zero external dependencies:** built strictly on Blood's standard library (`std.sys`, `std.json`, `std.bytes`, `std.path`, `std.text`).
 
+## Install
+
+**Windows (PowerShell):**
+```powershell
+irm https://raw.githubusercontent.com/KnightShadows/The-Red-Blood/main/install.ps1 | iex
+```
+
+**Linux / macOS:**
+```sh
+curl -fsSL https://raw.githubusercontent.com/KnightShadows/The-Red-Blood/main/install.sh | sh
+```
+
 ## Quick Start
 
 ```sh
