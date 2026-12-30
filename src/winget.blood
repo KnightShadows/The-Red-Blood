@@ -1,0 +1,229 @@
+namespace igris
+
+pub fn run_pkg_search(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    if args.len() == 0 {
+        err_line("usage: igris search <query> [--online] [--json]")
+        return 2u8
+    }
+    let query = args[0]
+    let online = has_flag(args, "--online")
+    let src = preferred_source()
+
+    if src == "winget" {
+        let wargs: Vec<str> = ["search", query.clone(), "--accept-source-agreements"]
+        let res = try { run_prog("winget", move wargs, "", 60000u64)? } catch { AppError { msg } => { err_line("winget error: $msg"); return 1u8 } }
+        out(res.stdout)
+        if exit_code_of(res.status) == 0u8 && !online { return 0u8 }
+    } else if src == "brew" {
+        let bargs: Vec<str> = ["search", query.clone()]
+        let res = try { run_prog("brew", move bargs, "", 60000u64)? } catch { AppError { msg } => { err_line("brew error: $msg"); return 1u8 } }
+        out(res.stdout)
+        if !online { return exit_code_of(res.status) }
+    } else if src == "apt" {
+        let aargs: Vec<str> = ["search", query.clone()]
+        let res = try { run_prog("apt", move aargs, "", 60000u64)? } catch { AppError { msg } => { err_line("apt error: $msg"); return 1u8 } }
+        out(res.stdout)
+        if !online { return exit_code_of(res.status) }
+    }
+
+    // Fallback: GitHub repository search
+    out_line("\n[github fallback] Searching GitHub for '$query'...")
+    let q = query.replace(" ", "+")
+    let url = "https://api.github.com/search/repositories?q=$q&per_page=5"
+    let fargs: Vec<str> = ["-s", url]
+    run_fetch(fargs)
+}
+
+pub fn run_pkg_install(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    if args.len() == 0 {
+        err_line("usage: igris install <pkg|id|url|file> [--version V] [--sha256 HEX] [--allow-script]")
+        return 2u8
+    }
+    let target = args[0]
+    let kind = detect_installer(target)
+    if target.starts_with("http://") || target.starts_with("https://") || kind == "msi" || kind == "exe" || kind == "zip" || kind == "ps1" || kind == "sh" {
+        return run_install_file(args)
+    }
+
+    let version = find_flag_value(args, "--version", "")
+    let src = preferred_source()
+    let code: u8 = 1u8
+    if src == "winget" {
+        let wargs: Vec<str> = ["install", target.clone(), "--accept-package-agreements", "--accept-source-agreements"]
+        if !version.is_empty() {
+            wargs.push("--version")
+            wargs.push(version.clone())
+        }
+        let res = try { run_prog("winget", move wargs, "", 300000u64)? } catch { AppError { msg } => { err_line("winget install: $msg"); return 1u8 } }
+        out(res.stdout)
+        code = exit_code_of(res.status)
+    } else if src == "brew" {
+        let bargs: Vec<str> = ["install", target.clone()]
+        let res = try { run_prog("brew", move bargs, "", 300000u64)? } catch { AppError { msg } => { err_line("brew install: $msg"); return 1u8 } }
+        out(res.stdout)
+        code = exit_code_of(res.status)
+    } else if src == "apt" {
+        let aargs: Vec<str> = ["install", "-y", target.clone()]
+        let res = try { run_prog("apt", move aargs, "", 300000u64)? } catch { AppError { msg } => { err_line("apt install: $msg"); return 1u8 } }
+        out(res.stdout)
+        code = exit_code_of(res.status)
+    } else {
+        err_line("No supported package manager detected (run: igris sources)")
+        return 1u8
+    }
+
+    if code == 0u8 {
+        let ver = if version.is_empty() { "latest" } else { version }
+        let rec = PackageRecord {
+            id: target.clone(),
+            name: target.clone(),
+            version: ver,
+            source: src.clone(),
+            managed_by_igris: true,
+            installed_at: "",
+        }
+        let _ = try { db_upsert_package(rec)? } catch { AppError { msg } => { err_line("db warn: $msg") } }
+        let _ = try { db_log_history(HistoryEntry { ts: "", action: "install", target: target.clone(), status: "ok", detail: src })? } catch { AppError { msg } => { err_line("history warn: $msg") } }
+    }
+    code
+}
+
+pub fn run_pkg_uninstall(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    if args.len() == 0 {
+        err_line("usage: igris uninstall <pkg|id>")
+        return 2u8
+    }
+    let target = args[0]
+    let src = preferred_source()
+    let code: u8 = 1u8
+    if src == "winget" {
+        let wargs: Vec<str> = ["uninstall", target.clone()]
+        let res = try { run_prog("winget", move wargs, "", 180000u64)? } catch { AppError { msg } => { err_line("winget uninstall: $msg"); return 1u8 } }
+        out(res.stdout)
+        code = exit_code_of(res.status)
+    } else if src == "brew" {
+        let bargs: Vec<str> = ["uninstall", target.clone()]
+        let res = try { run_prog("brew", move bargs, "", 180000u64)? } catch { AppError { msg } => { err_line("brew uninstall: $msg"); return 1u8 } }
+        out(res.stdout)
+        code = exit_code_of(res.status)
+    } else {
+        err_line("No supported package manager detected")
+        return 1u8
+    }
+    if code == 0u8 {
+        let _ = try { db_remove_package(target)? } catch { AppError { .. } => false }
+        let _ = try { db_log_history(HistoryEntry { ts: "", action: "uninstall", target: target.clone(), status: "ok", detail: src })? } catch { AppError { msg } => { err_line("history warn: $msg") } }
+    }
+    code
+}
+
+pub fn run_pkg_upgrade(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio } {
+    let all = has_flag(args, "--all")
+    let src = preferred_source()
+    if src == "winget" {
+        let wargs: Vec<str> = ["upgrade"]
+        if all {
+            wargs.push("--all")
+            wargs.push("--accept-package-agreements")
+            wargs.push("--accept-source-agreements")
+        } else if args.len() > 0 {
+            wargs.push(args[0].clone())
+        }
+        let res = try { run_prog("winget", move wargs, "", 600000u64)? } catch { AppError { msg } => { err_line("winget upgrade: $msg"); return 1u8 } }
+        out(res.stdout)
+        return exit_code_of(res.status)
+    }
+    if src == "brew" {
+        let bargs: Vec<str> = ["upgrade"]
+        if !all && args.len() > 0 { bargs.push(args[0].clone()) }
+        let res = try { run_prog("brew", move bargs, "", 600000u64)? } catch { AppError { msg } => { err_line("brew upgrade: $msg"); return 1u8 } }
+        out(res.stdout)
+        return exit_code_of(res.status)
+    }
+    err_line("No supported package manager detected")
+    1u8
+}
+
+pub fn run_pkg_list(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let igris_only = has_flag(args, "--igris-only")
+    let as_json = has_flag(args, "--json")
+    if igris_only {
+        let pkgs = try { db_load_packages()? } catch { AppError { msg } => { err_line("igris list: $msg"); return 1u8 } }
+        if as_json {
+            let items: Vec<str> = []
+            for p in pkgs { items.push(format_pkg_jsonl(p)) }
+            out_line("[${std.text.join(items, ",")}]")
+            return 0u8
+        }
+        if pkgs.len() == 0 {
+            out_line("No igris-managed packages tracked yet.")
+            return 0u8
+        }
+        for p in pkgs {
+            out_line("  ${p.id}  ${p.version}  [${p.source}]")
+        }
+        return 0u8
+    }
+    let src = preferred_source()
+    if src == "winget" {
+        let wargs: Vec<str> = ["list"]
+        let res = try { run_prog("winget", move wargs, "", 60000u64)? } catch { AppError { msg } => { err_line("winget list: $msg"); return 1u8 } }
+        out(res.stdout)
+        return exit_code_of(res.status)
+    }
+    if src == "brew" {
+        let bargs: Vec<str> = ["list"]
+        let res = try { run_prog("brew", move bargs, "", 60000u64)? } catch { AppError { msg } => { err_line("brew list: $msg"); return 1u8 } }
+        out(res.stdout)
+        return exit_code_of(res.status)
+    }
+    out_line("No system package manager found; showing igris DB:")
+    let pkgs = try { db_load_packages()? } catch { AppError { msg } => { err_line("igris list: $msg"); return 1u8 } }
+    for p in pkgs { out_line("  ${p.id}  ${p.version}") }
+    0u8
+}
+
+pub fn run_pkg_info(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio } {
+    if args.len() == 0 { err_line("usage: igris info <pkg|id>"); return 2u8 }
+    let src = preferred_source()
+    if src == "winget" {
+        let wargs: Vec<str> = ["show", args[0].clone()]
+        let res = try { run_prog("winget", move wargs, "", 60000u64)? } catch { AppError { msg } => { err_line("winget show: $msg"); return 1u8 } }
+        out(res.stdout)
+        return exit_code_of(res.status)
+    }
+    if src == "brew" {
+        let bargs: Vec<str> = ["info", args[0].clone()]
+        let res = try { run_prog("brew", move bargs, "", 60000u64)? } catch { AppError { msg } => { err_line("brew info: $msg"); return 1u8 } }
+        out(res.stdout)
+        return exit_code_of(res.status)
+    }
+    err_line("No supported package manager detected")
+    1u8
+}
+
+pub fn run_pkg_outdated() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio } {
+    let src = preferred_source()
+    if src == "winget" {
+        let wargs: Vec<str> = ["upgrade"]
+        let res = try { run_prog("winget", move wargs, "", 60000u64)? } catch { AppError { msg } => { err_line("winget outdated: $msg"); return 1u8 } }
+        out(res.stdout)
+        return exit_code_of(res.status)
+    }
+    if src == "brew" {
+        let bargs: Vec<str> = ["outdated"]
+        let res = try { run_prog("brew", move bargs, "", 60000u64)? } catch { AppError { msg } => { err_line("brew outdated: $msg"); return 1u8 } }
+        out(res.stdout)
+        return exit_code_of(res.status)
+    }
+    out_line("No supported package manager detected")
+    0u8
+}
+
+pub fn run_sync() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let res = try { ensure_db()? } catch { AppError { msg } => { err_line("igris sync: $msg"); return 1u8 } }
+    let _ = res
+    let pkgs = try { db_load_packages()? } catch { AppError { msg } => { err_line("igris sync: $msg"); return 1u8 } }
+    out_line("Synced igris database (${pkgs.len()} tracked package(s)).")
+    0u8
+}

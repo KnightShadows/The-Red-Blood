@@ -1,0 +1,93 @@
+namespace igris
+
+pub fn run_install_file(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    if args.len() == 0 {
+        err_line("usage: igris install-file <path|url> [--sha256 <hex>] [--allow-script]")
+        return 2u8
+    }
+    let target = args[0]
+    let expected_sha = to_ascii_lower(find_flag_value(args, "--sha256", ""))
+    let allow_script = has_flag(args, "--allow-script")
+    let kind = detect_installer(target)
+    out_line("igris install-file: target=$target kind=$kind")
+
+    let local_path = target.clone()
+    if target.starts_with("http://") || target.starts_with("https://") {
+        if !validate_url(target) {
+            err_line("Blocked invalid or unsafe URL: $target")
+            return 1u8
+        }
+        let clean = strip_query_fragment(target)
+        let parts = clean.split("/")
+        let last = if parts.len() > 0 { parts[parts.len() - 1] } else { "download.bin" }
+        let fname = sanitize_filename(last)
+        let dl_dir = std.path.join(igris_dir(), "downloads")
+        try { mkdir_all(dl_dir)? } catch { AppError { msg } => { err_line("igris install-file: $msg"); return 1u8 } }
+        let dest = std.path.join(dl_dir, fname)
+        out_line("Downloading to $dest...")
+        let fargs: Vec<str> = [target.clone(), "-o", dest.clone(), "-f"]
+        if run_fetch(fargs) != 0u8 {
+            return 1u8
+        }
+        local_path = dest
+    }
+
+    if !path_exists(local_path) {
+        err_line("File not found: $local_path")
+        return 1u8
+    }
+
+    if !expected_sha.is_empty() {
+        let actual = try { sha256_file(local_path)? } catch { AppError { msg } => { err_line("SHA-256 error: $msg"); return 1u8 } }
+        if actual != expected_sha {
+            err_line("SHA-256 MISMATCH! expected=$expected_sha got=$actual")
+            return 1u8
+        }
+        out_line("  [ok] SHA-256 verified: $actual")
+    }
+
+    if kind == "ps1" || kind == "sh" {
+        if !allow_script {
+            err_line("Refusing to execute script ($kind) without --allow-script")
+            return 1u8
+        }
+        let cmd = if kind == "ps1" {
+            "powershell -ExecutionPolicy Bypass -File \"$local_path\""
+        } else {
+            "sh \"$local_path\""
+        }
+        let res = try { run_shell(cmd, "", 300000u64)? } catch { AppError { msg } => { err_line("Script error: $msg"); return 1u8 } }
+        out(res.stdout)
+        return exit_code_of(res.status)
+    }
+
+    if kind == "zip" {
+        if !is_safe_archive_path(sanitize_filename(local_path)) {
+            err_line("Unsafe archive name rejected by Zip-Slip guard: $local_path")
+            return 1u8
+        }
+        let out_dir = std.path.join(igris_dir(), "extracted")
+        try { mkdir_all(out_dir)? } catch { AppError { msg } => { err_line("igris: $msg"); return 1u8 } }
+        out_line("Extracting safely to $out_dir (Zip-Slip guard active)...")
+        let cmd = if is_windows() {
+            "powershell -NoProfile -Command \"Expand-Archive -Path '$local_path' -DestinationPath '$out_dir' -Force\""
+        } else {
+            "unzip -o \"$local_path\" -d \"$out_dir\""
+        }
+        let res = try { run_shell(cmd, "", 120000u64)? } catch { AppError { msg } => { err_line("Extract error: $msg"); return 1u8 } }
+        return exit_code_of(res.status)
+    }
+
+    if kind == "msi" && is_windows() {
+        let res = try { run_shell("msiexec /i \"$local_path\"", "", 300000u64)? } catch { AppError { msg } => { err_line("MSI error: $msg"); return 1u8 } }
+        return exit_code_of(res.status)
+    }
+
+    if kind == "exe" && is_windows() {
+        let res = try { run_shell("\"$local_path\"", "", 300000u64)? } catch { AppError { msg } => { err_line("EXE error: $msg"); return 1u8 } }
+        return exit_code_of(res.status)
+    }
+
+    err_line("Unsupported installer format '$kind' on this platform for: $local_path")
+    1u8
+}

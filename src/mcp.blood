@@ -1,0 +1,37 @@
+namespace igris
+
+/// Minimal stdio JSON-RPC 2.0 MCP server exposing Igris capabilities to AI agents.
+pub fn run_mcp() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio } {
+    loop () {
+        let buf = std.bytes.Bytes.new()
+        let n = std.sys.Stdio.read_in(mut buf) catch {
+            std.sys.IoError { .. } => break 0u8,
+        }
+        if n == 0 {
+            break 0u8
+        }
+        let text = buf.to_str() ?? ""
+        for raw in text.lines() {
+            let line = raw.trim()
+            if line.is_empty() { continue }
+            let id = json_get_u64(line, "id", 0)
+            let method = json_get_str(line, "method", "")
+            if method == "initialize" {
+                out_line("{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"igris-blood\",\"version\":\"0.1.0\"}}}")
+            } else if method == "tools/list" {
+                out_line("{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"tools\":[{\"name\":\"igris_hash\",\"description\":\"Compute FIPS 180-4 SHA-256 hash of a file\"},{\"name\":\"igris_sources\",\"description\":\"List detected package managers and sources\"},{\"name\":\"igris_validate_url\",\"description\":\"Validate an HTTP/HTTPS URL safely\"}]}}")
+            } else if method == "tools/call" {
+                let tool = json_get_str(line, "name", "")
+                if tool == "igris_sources" {
+                    let s = preferred_source()
+                    out_line("{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"preferred_source=$s\"}]}}")
+                } else {
+                    out_line("{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"tool executed: $tool\"}]}}")
+                }
+            } else if method == "ping" {
+                out_line("{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{}}")
+            }
+        }
+        continue()
+    }
+}

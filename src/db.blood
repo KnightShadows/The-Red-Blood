@@ -1,0 +1,185 @@
+namespace igris
+
+pub fn db_dir() -> str needs { std.sys.Env } {
+    std.path.join(igris_dir(), "blood_db")
+}
+
+pub fn ensure_db() needs { std.sys.Env, std.sys.Fs } fails { AppError } {
+    mkdir_all(db_dir())?
+    let p_path = std.path.join(db_dir(), "packages.jsonl")
+    if !path_exists(p_path) {
+        write_file_str(p_path, "")?
+    }
+    let h_path = std.path.join(db_dir(), "history.jsonl")
+    if !path_exists(h_path) {
+        write_file_str(h_path, "")?
+    }
+    let pr_path = std.path.join(db_dir(), "profiles.jsonl")
+    if !path_exists(pr_path) {
+        write_file_str(pr_path, "")?
+    }
+}
+
+pub fn format_pkg_jsonl(p: PackageRecord) -> str {
+    let mg = if p.managed_by_igris { "true" } else { "false" }
+    "{\"id\":${json_quote(p.id)},\"name\":${json_quote(p.name)},\"version\":${json_quote(p.version)},\"source\":${json_quote(p.source)},\"managed\":$mg,\"installed_at\":${json_quote(p.installed_at)}}"
+}
+
+pub fn parse_pkg_jsonl(line: str) -> Option<PackageRecord> {
+    let t = line.trim()
+    if t.is_empty() { return .None }
+    let id = json_get_str(t, "id", "")
+    if id.is_empty() { return .None }
+    .Some(PackageRecord {
+        id: id.clone(),
+        name: json_get_str(t, "name", id),
+        version: json_get_str(t, "version", "unknown"),
+        source: json_get_str(t, "source", "winget"),
+        managed_by_igris: json_get_bool(t, "managed", true),
+        installed_at: json_get_str(t, "installed_at", ""),
+    })
+}
+
+pub fn db_load_packages() -> Vec<PackageRecord> needs { std.sys.Env, std.sys.Fs } fails { AppError } {
+    ensure_db()?
+    let text = read_file_str(std.path.join(db_dir(), "packages.jsonl"))?
+    let out: Vec<PackageRecord> = []
+    for raw in text.lines() {
+        if parse_pkg_jsonl(raw) is .Some(rec) {
+            out.push(move rec)
+        }
+    }
+    out
+}
+
+pub fn db_save_packages(pkgs: Vec<PackageRecord>) needs { std.sys.Env, std.sys.Fs } fails { AppError } {
+    ensure_db()?
+    let lines: Vec<str> = []
+    for p in pkgs {
+        lines.push(format_pkg_jsonl(p))
+    }
+    let body = if lines.len() == 0 { "" } else { "${std.text.join(lines, "\n")}\n" }
+    write_file_str(std.path.join(db_dir(), "packages.jsonl"), body)?
+}
+
+pub fn db_upsert_package(rec: PackageRecord) needs { std.sys.Env, std.sys.Fs } fails { AppError } {
+    let existing = db_load_packages()?
+    let updated: Vec<PackageRecord> = []
+    let found = false
+    for p in move existing {
+        if p.id == rec.id {
+            updated.push(PackageRecord {
+                id: rec.id.clone(),
+                name: rec.name.clone(),
+                version: rec.version.clone(),
+                source: rec.source.clone(),
+                managed_by_igris: rec.managed_by_igris,
+                installed_at: rec.installed_at.clone(),
+            })
+            found = true
+        } else {
+            updated.push(move p)
+        }
+    }
+    if !found {
+        updated.push(PackageRecord {
+            id: rec.id.clone(),
+            name: rec.name.clone(),
+            version: rec.version.clone(),
+            source: rec.source.clone(),
+            managed_by_igris: rec.managed_by_igris,
+            installed_at: rec.installed_at.clone(),
+        })
+    }
+    db_save_packages(updated)?
+}
+
+pub fn db_remove_package(id: str) -> bool needs { std.sys.Env, std.sys.Fs } fails { AppError } {
+    let existing = db_load_packages()?
+    let kept: Vec<PackageRecord> = []
+    let removed = false
+    for p in move existing {
+        if p.id == id || p.name == id {
+            removed = true
+        } else {
+            kept.push(move p)
+        }
+    }
+    if removed {
+        db_save_packages(kept)?
+    }
+    removed
+}
+
+pub fn format_history_jsonl(h: HistoryEntry) -> str {
+    "{\"ts\":${json_quote(h.ts)},\"action\":${json_quote(h.action)},\"target\":${json_quote(h.target)},\"status\":${json_quote(h.status)},\"detail\":${json_quote(h.detail)}}"
+}
+
+pub fn db_log_history(entry: HistoryEntry) needs { std.sys.Env, std.sys.Fs } fails { AppError } {
+    ensure_db()?
+    let path = std.path.join(db_dir(), "history.jsonl")
+    let prev = read_file_str(path)?
+    let line = format_history_jsonl(entry)
+    write_file_str(path, "$prev$line\n")?
+}
+
+pub fn db_load_history() -> Vec<HistoryEntry> needs { std.sys.Env, std.sys.Fs } fails { AppError } {
+    ensure_db()?
+    let text = read_file_str(std.path.join(db_dir(), "history.jsonl"))?
+    let out: Vec<HistoryEntry> = []
+    for raw in text.lines() {
+        let t = raw.trim()
+        if t.is_empty() { continue }
+        out.push(HistoryEntry {
+            ts: json_get_str(t, "ts", ""),
+            action: json_get_str(t, "action", ""),
+            target: json_get_str(t, "target", ""),
+            status: json_get_str(t, "status", "ok"),
+            detail: json_get_str(t, "detail", ""),
+        })
+    }
+    out
+}
+
+pub fn run_db(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let sub = if args.len() > 0 { args[0] } else { "status" }
+    if sub == "backup" {
+        let dest = if args.len() > 1 { args[1].clone() } else { std.path.join(igris_dir(), "igris_blood.backup.jsonl") }
+        let src = std.path.join(db_dir(), "packages.jsonl")
+        let res = try {
+            ensure_db()?
+            let data = read_file_str(src)?
+            write_file_str(dest, data)?
+            ()
+        } catch {
+            AppError { msg } => { err_line("igris db backup: $msg"); return 1u8 }
+        }
+        let _ = res
+        out_line("Backed up database to $dest")
+        return 0u8
+    }
+    if sub == "restore" {
+        if args.len() < 2 {
+            err_line("usage: igris db restore <backup-file>")
+            return 2u8
+        }
+        let dest = std.path.join(db_dir(), "packages.jsonl")
+        let res = try {
+            ensure_db()?
+            let data = read_file_str(args[1])?
+            write_file_str(dest, data)?
+            ()
+        } catch {
+            AppError { msg } => { err_line("igris db restore: $msg"); return 1u8 }
+        }
+        let _ = res
+        out_line("Restored database from ${args[1]}")
+        return 0u8
+    }
+    let pkgs = try { db_load_packages()? } catch { AppError { msg } => { err_line("igris db: $msg"); return 1u8 } }
+    let hist = try { db_load_history()? } catch { AppError { msg } => { err_line("igris db: $msg"); return 1u8 } }
+    out_line("igris db: ${db_dir()}")
+    out_line("  tracked packages: ${pkgs.len()}")
+    out_line("  history entries:  ${hist.len()}")
+    0u8
+}

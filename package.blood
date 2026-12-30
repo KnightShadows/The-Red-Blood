@@ -1,0 +1,5 @@
+Package {
+    name: "igris"
+    entry: "igris.main"
+    version: "0.1.0"
+}

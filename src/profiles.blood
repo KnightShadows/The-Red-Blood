@@ -1,0 +1,190 @@
+namespace igris
+
+pub fn format_profile_json(p: Profile) -> str {
+    let items: Vec<str> = []
+    for pkg in p.packages {
+        items.push(json_quote(pkg))
+    }
+    let arr = std.text.join(items, ",")
+    "{\"name\":${json_quote(p.name)},\"description\":${json_quote(p.description)},\"packages\":[$arr]}"
+}
+
+pub fn load_profiles() -> Vec<Profile> needs { std.sys.Env, std.sys.Fs } fails { AppError } {
+    ensure_db()?
+    let text = read_file_str(std.path.join(db_dir(), "profiles.jsonl"))?
+    let out: Vec<Profile> = []
+    for raw in text.lines() {
+        let t = raw.trim()
+        if t.is_empty() { continue }
+        let name = json_get_str(t, "name", "")
+        if name.is_empty() { continue }
+        let desc = json_get_str(t, "description", "")
+        let pkgs = parse_json_str_array(t, "packages")
+        out.push(Profile { name, description: desc, packages: move pkgs })
+    }
+    out
+}
+
+pub fn parse_json_str_array(json: str, key: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let needle = "\"$key\":["
+    let start = json.find(needle) catch { NotFound { .. } => return out }
+    let after = start + needle.len()
+    let end = json.find_from("]", after) catch { NotFound { .. } => return out }
+    let inner = json[after..end].clone().trim()
+    if inner.is_empty() { return out }
+    for raw in inner.split(",") {
+        let s = raw.trim()
+        if s.len() >= 2 && s.byte(0) == 34u8 && s.byte(s.len() - 1) == 34u8 {
+            out.push(s[1..s.len() - 1].clone())
+        }
+    }
+    out
+}
+
+pub fn save_profiles(list: Vec<Profile>) needs { std.sys.Env, std.sys.Fs } fails { AppError } {
+    ensure_db()?
+    let lines: Vec<str> = []
+    for p in list {
+        lines.push(format_profile_json(p))
+    }
+    let body = if lines.len() == 0 { "" } else { "${std.text.join(lines, "\n")}\n" }
+    write_file_str(std.path.join(db_dir(), "profiles.jsonl"), body)?
+}
+
+pub fn run_profile(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let sub = if args.len() > 0 { args[0] } else { "list" }
+    let list = try { load_profiles()? } catch { AppError { msg } => { err_line("igris profile: $msg"); return 1u8 } }
+
+    if sub == "list" {
+        if list.len() == 0 {
+            out_line("No profiles yet. Create one: igris profile create developer \"Dev environment\"")
+            return 0u8
+        }
+        for p in list {
+            out_line("  ${p.name} (${p.packages.len()} pkgs) - ${p.description}")
+        }
+        return 0u8
+    }
+    if sub == "create" {
+        if args.len() < 2 { err_line("usage: igris profile create <name> [description]"); return 2u8 }
+        let name = args[1]
+        let desc = if args.len() > 2 { args[2] } else { "" }
+        let updated: Vec<Profile> = []
+        for p in move list {
+            if p.name == name {
+                err_line("Profile already exists: $name")
+                return 1u8
+            }
+            updated.push(move p)
+        }
+        updated.push(Profile { name: name.clone(), description: desc.clone(), packages: [] })
+        try { save_profiles(updated)? } catch { AppError { msg } => { err_line("igris profile: $msg"); return 1u8 } }
+        out_line("Created profile '$name'")
+        return 0u8
+    }
+    if sub == "add" {
+        if args.len() < 3 { err_line("usage: igris profile add <name> <package-id>"); return 2u8 }
+        let name = args[1]
+        let pkg = args[2]
+        let updated: Vec<Profile> = []
+        let found = false
+        for p in move list {
+            if p.name == name {
+                p.packages.push(pkg.clone())
+                found = true
+            }
+            updated.push(move p)
+        }
+        if !found { err_line("Profile not found: $name"); return 1u8 }
+        try { save_profiles(updated)? } catch { AppError { msg } => { err_line("igris profile: $msg"); return 1u8 } }
+        out_line("Added '$pkg' to profile '$name'")
+        return 0u8
+    }
+    if sub == "remove" {
+        if args.len() < 3 { err_line("usage: igris profile remove <name> <package-id>"); return 2u8 }
+        let name = args[1]
+        let pkg = args[2]
+        let updated: Vec<Profile> = []
+        for p in move list {
+            if p.name == name {
+                let kept: Vec<str> = []
+                for x in p.packages {
+                    if x != pkg { kept.push(x.clone()) }
+                }
+                updated.push(Profile { name: p.name.clone(), description: p.description.clone(), packages: move kept })
+            } else {
+                updated.push(move p)
+            }
+        }
+        try { save_profiles(updated)? } catch { AppError { msg } => { err_line("igris profile: $msg"); return 1u8 } }
+        out_line("Removed '$pkg' from profile '$name'")
+        return 0u8
+    }
+    if sub == "show" {
+        if args.len() < 2 { err_line("usage: igris profile show <name>"); return 2u8 }
+        for p in list {
+            if p.name == args[1] {
+                out_line(format_profile_json(p))
+                return 0u8
+            }
+        }
+        err_line("Profile not found: ${args[1]}")
+        return 1u8
+    }
+    if sub == "export" {
+        if args.len() < 3 { err_line("usage: igris profile export <name> <file.json>"); return 2u8 }
+        for p in list {
+            if p.name == args[1] {
+                try { write_file_str(args[2], "${format_profile_json(p)}\n")? } catch { AppError { msg } => { err_line("igris profile export: $msg"); return 1u8 } }
+                out_line("Exported '${args[1]}' to ${args[2]}")
+                return 0u8
+            }
+        }
+        err_line("Profile not found: ${args[1]}")
+        return 1u8
+    }
+    if sub == "import" {
+        if args.len() < 2 { err_line("usage: igris profile import <file.json>"); return 2u8 }
+        let raw = try { read_file_str(args[1])? } catch { AppError { msg } => { err_line("igris profile import: $msg"); return 1u8 } }
+        let name = json_get_str(raw, "name", "")
+        if name.is_empty() { err_line("Invalid profile JSON: missing 'name'"); return 1u8 }
+        let desc = json_get_str(raw, "description", "")
+        let pkgs = parse_json_str_array(raw, "packages")
+        let updated: Vec<Profile> = []
+        for p in move list {
+            if p.name != name { updated.push(move p) }
+        }
+        updated.push(Profile { name: name.clone(), description: desc, packages: move pkgs })
+        try { save_profiles(updated)? } catch { AppError { msg } => { err_line("igris profile import: $msg"); return 1u8 } }
+        out_line("Imported profile '$name'")
+        return 0u8
+    }
+    if sub == "delete" {
+        if args.len() < 2 { err_line("usage: igris profile delete <name>"); return 2u8 }
+        let updated: Vec<Profile> = []
+        for p in move list {
+            if p.name != args[1] { updated.push(move p) }
+        }
+        try { save_profiles(updated)? } catch { AppError { msg } => { err_line("igris profile delete: $msg"); return 1u8 } }
+        out_line("Deleted profile '${args[1]}'")
+        return 0u8
+    }
+    if sub == "install" {
+        if args.len() < 2 { err_line("usage: igris profile install <name>"); return 2u8 }
+        for p in list {
+            if p.name == args[1] {
+                out_line("Installing ${p.packages.len()} package(s) from profile '${p.name}'...")
+                for pkg in p.packages {
+                    let iargs: Vec<str> = [pkg.clone()]
+                    let _ = run_pkg_install(iargs)
+                }
+                return 0u8
+            }
+        }
+        err_line("Profile not found: ${args[1]}")
+        return 1u8
+    }
+    err_line("usage: igris profile <list|create|add|remove|show|install|export|import|delete>")
+    2u8
+}

@@ -1,0 +1,63 @@
+namespace igris
+
+test "package record JSONL round-trip" {
+    let rec = PackageRecord {
+        id: "Git.Git",
+        name: "Git",
+        version: "2.47.0",
+        source: "winget",
+        managed_by_igris: true,
+        installed_at: "2026-12-30",
+    }
+    let line = format_pkg_jsonl(rec)
+    let parsed = parse_pkg_jsonl(line)
+    match parsed {
+        .Some(p) => {
+            assert p.id == "Git.Git"
+            assert p.name == "Git"
+            assert p.version == "2.47.0"
+            assert p.source == "winget"
+            assert p.managed_by_igris
+        },
+        .None => assert false,
+    }
+}
+
+test "profile JSON format and string array parsing" {
+    let prof = Profile {
+        name: "dev",
+        description: "Core developer tools",
+        packages: ["Git.Git", "BurntSushi.ripgrep.MSVC"],
+    }
+    let raw = format_profile_json(prof)
+    assert json_get_str(raw, "name", "") == "dev"
+    let pkgs = parse_json_str_array(raw, "packages")
+    assert pkgs.len() == 2
+    assert pkgs[0] == "Git.Git"
+    assert pkgs[1] == "BurntSushi.ripgrep.MSVC"
+}
+
+test "audit_path_str detects case-insensitive duplicates" {
+    let audit = audit_path_str("C:\\Tools;C:\\Bin;c:\\tools;;C:\\Dev", ";")
+    assert audit.entries.len() == 4
+    assert audit.duplicates.len() == 1
+    assert audit.duplicates[0] == "c:\\tools"
+}
+
+test "history record JSONL formatting" {
+    let h = HistoryEntry {
+        ts: "2026-12-30",
+        action: "install",
+        target: "ripgrep",
+        status: "ok",
+        detail: "winget",
+    }
+    let line = format_history_jsonl(h)
+    assert json_get_str(line, "action", "") == "install"
+    assert json_get_str(line, "target", "") == "ripgrep"
+}
+
+test "strip_query_fragment cleans URLs" {
+    assert strip_query_fragment("https://example.com/a.zip?token=1#top") == "https://example.com/a.zip"
+    assert strip_query_fragment("https://example.com/a.zip") == "https://example.com/a.zip"
+}

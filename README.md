@@ -2,72 +2,96 @@
   <img src="assets/logo.png" width="560" alt="The Red Blood logo">
 </p>
 
-<p align="center"><b>Differential migration and verification harness for porting code to Blood.</b></p>
+<p align="center"><b>Complete port of <a href="https://github.com/KnightShadows/Igris">Igris</a> written in 100% <a href="https://blood-lang.org/">Blood</a>.</b></p>
 
-**Blood Anything** is a fast, local-first CLI tool and coding-agent skill written in **100% Blood**. It helps you migrate functions from **Rust**, **Python**, and **TypeScript/JavaScript** into the [Blood](https://github.com/anomalyco/blood) language with deterministic replay, hash-accelerated diffing, and SplitMix64 differential fuzzing.
+<p align="center">
+  <em>Intelligent cross-platform package, media, safety, and system management CLI — zero C++, zero separate Rust DLL, zero external dependencies.</em>
+</p>
 
-No telemetry, no accounts, and no mandatory cloud calls.
+## Why Blood?
 
-## Key Engineering Highlights
+The original [Igris](https://github.com/KnightShadows/Igris) combined C++20, a separate Rust `igris-safe` shared library, and SQLite. **The Red Blood** unifies the entire project into a **single memory-safe Blood binary**:
 
-- **64-bit FNV-1a fast-path diffing:** skips byte-by-byte comparison when normalized lengths and hashes match; separates the mismatch scan from line/column calculation.
-- **Zero-allocation risk bitmasks:** static analyzer encodes portability risks (`async`, `net`, `fs`, `process`, `unsafe`, `ffi`, `dynamic`) as a single `u32` bitmask per file — zero per-function vector cloning.
-- **SplitMix64 differential fuzzing:** generates reproducible boundary and randomized inputs to catch incomplete implementations that pass seed cases.
-- **Zero-dependency Blood stdlib:** built entirely on Blood's standard library (`std.sys`, `std.json`, `std.perf`, `std.bytes`, `std.path`, `std.text`).
+- **Built-in safety core (`src/safe.blood`):** pure-Blood FIPS 180-4 **SHA-256**, strict **URL validation**, **Zip-Slip path-traversal protection**, **reserved Windows device name blocking**, filename sanitization, and installer detection — replacing `igris-safe.dll`.
+- **Cross-platform:** works on **Windows**, **Linux**, and **macOS** (`cmd.exe`/`where.exe` vs `sh`/`which`).
+- **Zero external dependencies:** built strictly on Blood's standard library (`std.sys`, `std.json`, `std.bytes`, `std.path`, `std.text`).
 
 ## Quick Start
 
 ```sh
-blood-anything doctor
-blood-anything analyze .
-blood-anything bridge . src/tags.ts normalizeTag
-# add representative cases to blood/normalizeTag/inputs.jsonl
-blood-anything record blood/normalizeTag
-# implement blood/normalizeTag/src/port.blood
-blood-anything diff blood/normalizeTag
-blood-anything fuzz blood/normalizeTag --count 20
-blood-anything gate blood/normalizeTag --fuzz 20
-blood-anything bench blood/normalizeTag --iters 3
+igris doctor
+igris sources
+igris search ripgrep --online
+igris install Microsoft.VisualStudioCode
+igris hash path/to/file.exe
+igris deps check
+igris env doctor --dry-run
+igris profile create developer "Dev environment"
+igris fetch -s https://api.github.com/zen
+igris mcp
 ```
 
 ## Commands
 
-| Command | Purpose |
+| Command | Description |
 | --- | --- |
-| `doctor` | Checks `blood`, `clang`, `lld-link`, `node`, `python3`/`python`, `rustc`, `cargo` |
-| `analyze <repo>` | Scans Rust, Python, and TypeScript/JS files, ranks candidates with risk bitmasks |
-| `bridge <repo> <file> <fn>` | Scaffolds a Blood package, driver script, `manifest.json`, and `inputs.jsonl` |
-| `record <port_dir>` | Captures reference behavior from `inputs.jsonl` into `cases.jsonl` |
-| `diff <port_dir>` | Replays `cases.jsonl` using FNV-1a fast-path matching and line/col mismatch reports |
-| `fuzz <port_dir>` | Runs SplitMix64-generated inputs against both reference and Blood port |
-| `gate <port_dir>` | Verifies `cases.jsonl`, `blood check`, `blood lint`, `blood test`, `diff`, and `fuzz` |
-| `bench <port_dir>` | Times reference vs Blood port across recorded cases |
-| `selftest` | Runs the built-in `normalizeTag` differential verifier self-test |
+| `igris doctor` | Health check for safety core, DB, package sources, and runtimes |
+| `igris sources` | Auto-detect `winget`/`scoop`/`choco`/`brew`/`apt`/`dnf`/`pacman`/`flatpak` + GitHub |
+| `igris search <query> [--online]` | Search system package manager with GitHub API fallback |
+| `igris install <pkg\|url\|file>` | Install & track packages, URLs, or local installers |
+| `igris install-file <path\|url>` | Safe installer runner (`.msi`/`.exe`/`.zip`/`.ps1`/`.sh`, `--sha256`, `--allow-script`) |
+| `igris uninstall\|upgrade\|list\|info\|outdated\|sync` | Full package lifecycle & JSONL tracking database |
+| `igris deps <check\|tree\|why\|reverse\|cleanup>` | System runtime scanner (protects pre-existing runtimes) |
+| `igris env <path\|doctor\|clean\|get\|add-path>` | Cross-platform `PATH` auditor (`--dry-run`) |
+| `igris sys <info\|disk\|ports\|ps\|kill\|services\|startup\|fw\|ip\|clean>` | System utilities |
+| `igris db <status\|backup\|restore>` | Local package/history database management |
+| `igris profile <list\|create\|add\|remove\|show\|install\|export\|import\|delete>` | Reproducible JSON profiles |
+| `igris history [--json]` | Operation history log |
+| `igris hash <file>` | Pure-Blood FIPS 180-4 SHA-256 file hash |
+| `igris fetch <url> [opts]` | HTTP/HTTPS CLI (safe URL validation, batch `--urls`, `-o`, `-X`, `-d`, `-H`, `-I`, `-f`) |
+| `igris web <query>` | DuckDuckGo Instant Answer lookup |
+| `igris image\|pdf\|video <search\|download>` | Media search & download (Openverse, arXiv, direct URLs, `yt-dlp`) |
+| `igris git\|js\|npm\|py\|pip\|uv\|cpp\|beru\|rs\|cargo` | Fastest ecosystem runner (`bun`/`uv`/`beru`/`cargo`) |
+| `igris new <blood\|rs\|py\|js\|cpp> <name>` | Project scaffolder |
+| `igris completions <pwsh\|bash\|zsh\|fish>` | Shell tab-completion generator |
+| `igris mcp` | Stdio JSON-RPC 2.0 MCP server for AI agents |
 
-## Supported Source Languages
+## Project Layout
 
-- **Rattle** (`.rt`, `.rattle`) — detects `requires`/`ensures`/`proof` contracts (maps cleanly to Blood contracts)
-- **Rust** (`.rs`)
-- **Python** (`.py`)
-- **TypeScript / JavaScript** (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`)
-- **Go** (`.go`), **Zig** (`.zig`), **C / C++** (`.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hpp`)
-- **Java** (`.java`), **Kotlin** (`.kt`), **C#** (`.cs`), **Ruby** (`.rb`), **PHP** (`.php`), **Swift** (`.swift`), **Lua** (`.lua`)
-- **R** (`.r`, `.R`) and **SQL** (`.sql` — maps cleanly to Blood's `sql`, `sql.sqlite`, and `sql.pg` packages)
-- **Any Programming Language** via `--lang cli` and any executable `original_cmd` in `manifest.json`
-
-## Agent Skill
-
-See [`skills/blood-anything/SKILL.md`](skills/blood-anything/SKILL.md) for coding-agent instructions.
+```text
+package.blood
+src/
+  main.blood         CLI router, doctor, hash, history, self-update
+  types.blood        Domain structs
+  util.blood         Cross-platform shell/process runner, JSON, I/O helpers
+  safe.blood         Pure-Blood igris-safe (URL, Zip-Slip, sanitize, SHA-256)
+  db.blood           Local JSONL package, history & profile database
+  sources.blood      Multi-source package manager detection
+  winget.blood       Package search/install/uninstall/upgrade/list/info/outdated
+  deps.blood         System runtime scanner & ownership protection
+  env.blood          PATH & environment auditor
+  profiles.blood     Reproducible JSON profiles
+  installer.blood    Universal installer with SHA-256 & --allow-script guard
+  net.blood          HTTP/HTTPS fetch & web lookup
+  media.blood        Image, PDF & video search/download
+  toolchains.blood   Fastest ecosystem runner & project scaffolder
+  sys.blood          Cross-platform system utilities
+  completions.blood  Shell completions (pwsh/bash/zsh/fish)
+  mcp.blood          Stdio JSON-RPC 2.0 MCP server
+test/
+  safe_tests.blood   Security & NIST FIPS 180-4 SHA-256 test vectors
+  core_tests.blood   DB, profile, PATH & URL tests
+```
 
 ## Build & Test
 
-Requires Blood `0.0.25+` (and LLVM + MSVC Build Tools on Windows):
+Requires Blood `0.0.25+`:
 
 ```sh
 blood check
 blood lint
-blood test
-blood build blood_anything.main -o blood-anything.exe
+blood test --engine native
+blood build igris.main -o igris.exe
 ```
 
 ## License

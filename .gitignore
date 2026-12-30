@@ -31,3 +31,7 @@ dist/
 selftest-tmp/
 .ba-*.json
 install.ps1
+
+# Igris Blood build artifacts
+igris
+igris.exe

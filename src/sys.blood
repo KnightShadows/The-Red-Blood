@@ -1,0 +1,39 @@
+namespace igris
+
+pub fn run_sys(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio } {
+    let sub = if args.len() > 0 { args[0] } else { "info" }
+    let win = is_windows()
+
+    let cmd = if sub == "info" {
+        if win { "systeminfo | findstr /B /C:\"OS Name\" /C:\"OS Version\" /C:\"Total Physical Memory\"" } else { "uname -a" }
+    } else if sub == "disk" {
+        if win { "powershell -NoProfile -Command \"Get-PSDrive -PSProvider FileSystem | Format-Table Name,Used,Free -AutoSize\"" } else { "df -h" }
+    } else if sub == "ports" {
+        if win { "netstat -ano | findstr LISTENING" } else { "ss -tulnp || netstat -tulnp" }
+    } else if sub == "ps" {
+        if win { "tasklist" } else { "ps aux" }
+    } else if sub == "kill" {
+        if args.len() < 2 { err_line("usage: igris sys kill <pid>"); return 2u8 }
+        if win { "taskkill /F /PID ${args[1]}" } else { "kill -9 ${args[1]}" }
+    } else if sub == "ip" {
+        if win { "ipconfig | findstr IPv4" } else { "hostname -I || ifconfig | grep inet" }
+    } else if sub == "services" {
+        if win { "sc query state= all | findstr SERVICE_NAME" } else { "systemctl list-units --type=service --no-pager" }
+    } else if sub == "startup" {
+        if win { "powershell -NoProfile -Command \"Get-CimInstance Win32_StartupCommand | Format-Table Name,Command -AutoSize\"" } else { "ls -la ~/.config/autostart 2>/dev/null || echo none" }
+    } else if sub == "fw" {
+        if win { "netsh advfirewall show allprofiles state" } else { "ufw status || echo ufw not installed" }
+    } else if sub == "clean" {
+        out_line("Run with your OS cleanup tool or clear temp cache safely (no files deleted automatically).")
+        return 0u8
+    } else {
+        err_line("usage: igris sys <info|disk|ports|ps|kill|services|startup|fw|ip|clean>")
+        return 2u8
+    }
+
+    let res = try { run_shell(cmd, "", 30000u64)? } catch {
+        AppError { msg } => { err_line("igris sys $sub: $msg"); return 1u8 }
+    }
+    out(res.stdout)
+    exit_code_of(res.status)
+}

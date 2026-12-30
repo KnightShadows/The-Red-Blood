@@ -1,0 +1,51 @@
+namespace igris
+
+pub fn detect_sources() -> Vec<SourceInfo> needs { std.sys.Env, std.sys.Process } {
+    let out: Vec<SourceInfo> = []
+    let candidates: Vec<(str, str)> = if is_windows() {
+        [
+            ("winget", "winget"),
+            ("scoop", "scoop"),
+            ("chocolatey", "choco"),
+        ]
+    } else {
+        [
+            ("homebrew", "brew"),
+            ("apt", "apt"),
+            ("dnf", "dnf"),
+            ("pacman", "pacman"),
+            ("flatpak", "flatpak"),
+        ]
+    }
+    for (name, bin) in candidates {
+        match find_program(bin) {
+            .Some(p) => out.push(SourceInfo { name: name.clone(), bin: bin.clone(), available: true, path: p }),
+            .None => out.push(SourceInfo { name: name.clone(), bin: bin.clone(), available: false, path: "" }),
+        }
+    }
+    out
+}
+
+pub fn run_sources() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio } {
+    out_line("Detected package sources:")
+    let srcs = detect_sources()
+    for s in srcs {
+        if s.available {
+            out_line("  [ok]   ${s.name} -> ${s.path}")
+        } else {
+            out_line("  [miss] ${s.name} (${s.bin})")
+        }
+    }
+    out_line("  [ok]   github (online search fallback via HTTPS)")
+    0u8
+}
+
+pub fn preferred_source() -> str needs { std.sys.Env, std.sys.Process } {
+    let srcs = detect_sources()
+    for s in srcs {
+        if s.available {
+            return s.bin.clone()
+        }
+    }
+    "none"
+}

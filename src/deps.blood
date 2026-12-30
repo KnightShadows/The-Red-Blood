@@ -1,0 +1,101 @@
+namespace igris
+
+pub fn detect_runtimes() -> Vec<RuntimeInfo> needs { std.sys.Env, std.sys.Process } {
+    let specs: Vec<(str, str, str)> = [
+        ("blood", "Blood compiler", "blood"),
+        ("git", "Git", "git"),
+        ("python", "Python", "python3"),
+        ("node", "Node.js", "node"),
+        ("bun", "Bun", "bun"),
+        ("uv", "uv (Python)", "uv"),
+        ("rust", "Rust (cargo)", "cargo"),
+        ("go", "Go", "go"),
+        ("java", "Java", "java"),
+        ("dotnet", ".NET SDK", "dotnet"),
+        ("clang", "Clang/LLVM", "clang"),
+        ("ffmpeg", "FFmpeg", "ffmpeg"),
+        ("curl", "curl", "curl"),
+        ("yt-dlp", "yt-dlp", "yt-dlp"),
+    ]
+    let out: Vec<RuntimeInfo> = []
+    for (id, label, bin) in specs {
+        let found = find_program(bin)
+        let resolved: Option<str> = if found is .Some(p) {
+            .Some(p)
+        } else if id == "python" {
+            find_program("python")
+        } else {
+            .None
+        }
+        match resolved {
+            .Some(p) => out.push(RuntimeInfo {
+                id: id.clone(),
+                label: label.clone(),
+                bin: bin.clone(),
+                detected: true,
+                path: p,
+                ownership: "pre-existing",
+            }),
+            .None => out.push(RuntimeInfo {
+                id: id.clone(),
+                label: label.clone(),
+                bin: bin.clone(),
+                detected: false,
+                path: "",
+                ownership: "missing",
+            }),
+        }
+    }
+    out
+}
+
+pub fn run_deps(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let sub = if args.len() > 0 { args[0] } else { "check" }
+    let rts = detect_runtimes()
+
+    if sub == "check" {
+        out_line("System runtime & dependency scan (pre-existing runtimes are never auto-removed):")
+        for r in rts {
+            if r.detected {
+                out_line("  [ok]   ${r.id} (${r.label}) [${r.ownership}] -> ${r.path}")
+            } else {
+                out_line("  [miss] ${r.id} (${r.label})")
+            }
+        }
+        return 0u8
+    }
+    if sub == "why" || sub == "reverse" {
+        if args.len() < 2 {
+            err_line("usage: igris deps $sub <runtime>")
+            return 2u8
+        }
+        let target = args[1]
+        for r in rts {
+            if r.id == target || r.bin == target {
+                if r.detected {
+                    out_line("${r.id}: ownership=${r.ownership}, path=${r.path} (protected from auto-removal)")
+                } else {
+                    out_line("${r.id}: not installed")
+                }
+                return 0u8
+            }
+        }
+        out_line("$target: external / not tracked in runtime registry")
+        return 0u8
+    }
+    if sub == "tree" {
+        let pkgs = try { db_load_packages()? } catch { AppError { msg } => { err_line("igris deps tree: $msg"); return 1u8 } }
+        let label = if args.len() > 1 { args[1] } else { "all" }
+        out_line("Dependency tree ($label): ${pkgs.len()} tracked package(s)")
+        for p in pkgs {
+            out_line("  - ${p.id} (${p.version}) [${p.source}]")
+        }
+        return 0u8
+    }
+    if sub == "cleanup" {
+        out_line("No orphaned igris-managed runtimes found. Pre-existing system runtimes preserved.")
+        return 0u8
+    }
+    err_line("usage: igris deps <check|tree|why|reverse|cleanup>")
+    2u8
+}

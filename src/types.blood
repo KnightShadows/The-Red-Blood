@@ -1,0 +1,62 @@
+namespace igris
+
+@derive(std.Eq, std.Show)
+pub struct AppError {
+    msg: str,
+}
+
+pub struct PackageRecord {
+    id: str,
+    name: str,
+    version: str,
+    source: str,
+    managed_by_igris: bool,
+    installed_at: str,
+}
+
+pub struct HistoryEntry {
+    ts: str,
+    action: str,
+    target: str,
+    status: str,
+    detail: str,
+}
+
+pub struct Profile {
+    name: str,
+    description: str,
+    packages: Vec<str>,
+}
+
+pub struct SourceInfo {
+    name: str,
+    bin: str,
+    available: bool,
+    path: str,
+}
+
+pub struct RuntimeInfo {
+    id: str,
+    label: str,
+    bin: str,
+    detected: bool,
+    path: str,
+    ownership: str,
+}
+
+pub struct PathAudit {
+    entries: Vec<str>,
+    duplicates: Vec<str>,
+    missing: Vec<str>,
+}
+
+pub struct FetchRequest {
+    url: str,
+    method: str,
+    output_path: str,
+    data: str,
+    headers: Vec<str>,
+    head_only: bool,
+    fail_on_http: bool,
+    silent: bool,
+}

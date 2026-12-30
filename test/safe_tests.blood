@@ -1,0 +1,53 @@
+namespace igris
+
+test "validate_url accepts http/https and rejects unsafe inputs" {
+    assert validate_url("https://github.com/KnightShadows/Igris")
+    assert validate_url("http://127.0.0.1:8080/health")
+    assert validate_url("http://[::1]:8080/")
+    assert !validate_url("")
+    assert !validate_url("javascript:alert(1)")
+    assert !validate_url("file:///etc/passwd")
+    assert !validate_url("https://example.com/a b")
+    assert !validate_url("https://example.com/<script>")
+    assert !validate_url("https://")
+}
+
+test "detect_installer classifies installer formats and winget ids" {
+    assert detect_installer("setup.msi") == "msi"
+    assert detect_installer("https://example.com/app.EXE?v=1") == "exe"
+    assert detect_installer("tool.zip#frag") == "zip"
+    assert detect_installer("install.ps1") == "ps1"
+    assert detect_installer("install.sh") == "sh"
+    assert detect_installer("app.msix") == "msix"
+    assert detect_installer("Microsoft.VisualStudioCode") == "winget"
+    assert detect_installer("notes.md") == "unknown"
+    assert detect_installer("") == "unknown"
+}
+
+test "is_safe_archive_path blocks Zip-Slip and reserved Windows names" {
+    assert is_safe_archive_path("bin/igris.exe")
+    assert is_safe_archive_path("docs/readme.md")
+    assert !is_safe_archive_path("")
+    assert !is_safe_archive_path("../evil.exe")
+    assert !is_safe_archive_path("a/../../etc/passwd")
+    assert !is_safe_archive_path("/etc/passwd")
+    assert !is_safe_archive_path("\\\\server\\share\\file")
+    assert !is_safe_archive_path("C:\\Windows\\System32\\cmd.exe")
+    assert !is_safe_archive_path("CON.txt")
+    assert !is_safe_archive_path("dir/nul")
+    assert !is_safe_archive_path("stream:ads")
+}
+
+test "sanitize_filename removes invalid characters and reserved names" {
+    assert sanitize_filename("my:file*name?.exe") == "my_file_name_.exe"
+    assert sanitize_filename("trailing...") == "trailing"
+    assert sanitize_filename("   ") == "download"
+    assert sanitize_filename("CON") == "_CON"
+    assert sanitize_filename("normal-file_1.zip") == "normal-file_1.zip"
+}
+
+test "sha256_str matches official NIST FIPS 180-4 test vectors" {
+    assert sha256_str("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    assert sha256_str("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    assert sha256_str("hello") == "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+}

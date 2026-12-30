@@ -1,0 +1,81 @@
+namespace igris
+
+fn run_passthrough(bin: str, args: Vec<str>) -> u8 needs { std.sys.Process, std.sys.Stdio } {
+    let res = try { run_prog(bin, args.clone(), "", 300000u64)? } catch {
+        AppError { msg } => { err_line("igris ($bin): $msg"); return 1u8 }
+    }
+    out(res.stdout)
+    if !res.stderr.is_empty() {
+        err_line(res.stderr)
+    }
+    exit_code_of(res.status)
+}
+
+pub fn run_toolchain(kind: str, args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio } {
+    if kind == "git" {
+        return run_passthrough("git", args)
+    }
+    if kind == "js" || kind == "npm" {
+        let bin = if kind == "js" && (find_program("bun") is .Some(_)) { "bun" } else { "npm" }
+        return run_passthrough(bin, args)
+    }
+    if kind == "py" || kind == "pip" || kind == "uv" {
+        if kind == "uv" || (find_program("uv") is .Some(_)) {
+            let uargs: Vec<str> = []
+            if kind == "pip" || (args.len() > 0 && args[0] == "install") {
+                uargs.push("pip")
+            }
+            for a in args { uargs.push(a.clone()) }
+            return run_passthrough("uv", uargs)
+        }
+        let bin = if find_program("pip3") is .Some(_) { "pip3" } else { "pip" }
+        return run_passthrough(bin, args)
+    }
+    if kind == "cpp" || kind == "beru" {
+        let bin = if find_program("beru") is .Some(_) { "beru" } else { "cmake" }
+        return run_passthrough(bin, args)
+    }
+    if kind == "rs" || kind == "cargo" {
+        return run_passthrough("cargo", args)
+    }
+    err_line("Unknown toolchain: $kind")
+    2u8
+}
+
+pub fn run_new(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    if args.len() < 2 {
+        err_line("usage: igris new <blood|rs|py|js|cpp> <name>")
+        return 2u8
+    }
+    let lang = args[0]
+    let name = args[1]
+    let res = try {
+        mkdir_all(name)?
+        if lang == "blood" {
+            mkdir_all(std.path.join(name, "src"))?
+            write_file_str(std.path.join(name, "package.blood"), "Package {\n    name: \"$name\"\n    entry: \"$name.main\"\n    version: \"0.1.0\"\n}\n")?
+            write_file_str(std.path.join(std.path.join(name, "src"), "main.blood"), "namespace $name\n\npub fn main() {\n    provide { std.sys.Host } {\n        std.sys.Stdio.write_out(\"Hello from $name!\\n\") catch { std.sys.IoError { .. } => () }\n    }\n}\n")?
+        } else if lang == "rs" {
+            mkdir_all(std.path.join(name, "src"))?
+            write_file_str(std.path.join(name, "Cargo.toml"), "[package]\nname = \"$name\"\nversion = \"0.1.0\"\nedition = \"2021\"\n")?
+            write_file_str(std.path.join(std.path.join(name, "src"), "main.rs"), "fn main() {\n    println!(\"Hello from $name!\");\n}\n")?
+        } else if lang == "py" {
+            write_file_str(std.path.join(name, "main.py"), "def main():\n    print(\"Hello from $name!\")\n\nif __name__ == \"__main__\":\n    main()\n")?
+        } else if lang == "js" {
+            write_file_str(std.path.join(name, "package.json"), "{\"name\":\"$name\",\"version\":\"0.1.0\",\"type\":\"module\"}\n")?
+            write_file_str(std.path.join(name, "index.js"), "console.log(\"Hello from $name!\");\n")?
+        } else if lang == "cpp" {
+            mkdir_all(std.path.join(name, "src"))?
+            write_file_str(std.path.join(name, "Beru.toml"), "[package]\nname = \"$name\"\nversion = \"0.1.0\"\n")?
+            write_file_str(std.path.join(std.path.join(name, "src"), "main.cpp"), "#include <iostream>\nint main() {\n    std::cout << \"Hello from $name!\\n\";\n    return 0;\n}\n")?
+        } else {
+            fail fail_msg("unknown template '$lang' (use: blood, rs, py, js, cpp)")
+        }
+        ()
+    } catch {
+        AppError { msg } => { err_line("igris new: $msg"); return 1u8 }
+    }
+    let _ = res
+    out_line("Created $lang project '$name'")
+    0u8
+}

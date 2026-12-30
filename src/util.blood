@@ -1,0 +1,263 @@
+namespace igris
+
+pub fn fail_msg(msg: str) -> AppError {
+    AppError { msg: msg.clone() }
+}
+
+/// Writes to stdout, reporting I/O errors to stderr.
+pub fn out(s: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.write_out(s) catch {
+        std.sys.IoError { kind, .. } => std.sys.Stdio.eprintln("stdout error: $kind"),
+    }
+}
+
+pub fn out_line(s: str) needs { std.sys.Stdio } {
+    out("$s\n")
+}
+
+pub fn err_line(s: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln(s)
+}
+
+pub fn exit_code_of(status: std.sys.Exit) -> u8 {
+    match status {
+        .Code { code } => code,
+        .Signal { number } => number,
+        .Unknown => 255u8,
+    }
+}
+
+/// Returns true on Windows (`OS=Windows_NT`), false on Linux/macOS/POSIX.
+pub fn is_windows() -> bool needs { std.sys.Env } {
+    match std.sys.Env.var("OS") {
+        .Some(v) => v == "Windows_NT",
+        .None => false,
+    }
+}
+
+pub fn home_dir() -> str needs { std.sys.Env } {
+    if is_windows() {
+        match std.sys.Env.var("USERPROFILE") {
+            .Some(v) if !v.is_empty() => return v,
+            _ => (),
+        }
+    }
+    match std.sys.Env.var("HOME") {
+        .Some(v) if !v.is_empty() => v,
+        _ => ".",
+    }
+}
+
+pub fn igris_dir() -> str needs { std.sys.Env } {
+    std.path.join(home_dir(), ".igris")
+}
+
+pub fn run_shell(cmd_line: str, cwd: str, timeout_ms: u64) -> std.sys.Output needs { std.sys.Env, std.sys.Process } fails { AppError } {
+    let win = is_windows()
+    let c = std.sys.command(if win { "cmd.exe" } else { "sh" })
+    let args: Vec<str> = if win {
+        ["/d", "/s", "/c", cmd_line.clone()]
+    } else {
+        ["-c", cmd_line.clone()]
+    }
+    c.args = move args
+    c.cwd = cwd.clone()
+    c.timeout_ns = timeout_ms * 1000000u64
+    try {
+        std.sys.Process.run_status(c)?
+    } catch {
+        std.sys.IoError { path, kind } => fail fail_msg("process error on $path: $kind")
+    }
+}
+
+pub fn run_prog(prog: str, move args: Vec<str>, cwd: str, timeout_ms: u64) -> std.sys.Output needs { std.sys.Process } fails { AppError } {
+    let c = std.sys.command(prog)
+    c.args = move args
+    c.cwd = cwd.clone()
+    c.timeout_ns = timeout_ms * 1000000u64
+    try {
+        std.sys.Process.run_status(c)?
+    } catch {
+        std.sys.IoError { path, kind } => fail fail_msg("process error running $path: $kind")
+    }
+}
+
+pub fn find_program(name: str) -> Option<str> needs { std.sys.Env, std.sys.Process } {
+    let finder = if is_windows() { "where.exe" } else { "which" }
+    let args: Vec<str> = [name.clone()]
+    let res = try { run_prog(finder, move args, "", 5000u64)? } catch { AppError { .. } => return .None }
+    if exit_code_of(res.status) != 0u8 {
+        return .None
+    }
+    let lines = res.stdout.lines()
+    if lines.len() == 0 {
+        return .None
+    }
+    let first = lines[0].trim()
+    if first.is_empty() { .None } else { .Some(first) }
+}
+
+pub fn read_file_str(path: str) -> str needs { std.sys.Fs } fails { AppError } {
+    try {
+        std.sys.Fs.read_text(path)?
+    } catch {
+        std.sys.IoError { path: p, kind } => fail fail_msg("failed to read $p: $kind"),
+        std.Malformed { at } => fail fail_msg("invalid UTF-8 in $path at byte $at"),
+    }
+}
+
+pub fn read_file_bytes(path: str) -> Vec<u8> needs { std.sys.Fs } fails { AppError } {
+    try {
+        std.sys.Fs.read(path)?
+    } catch {
+        std.sys.IoError { path: p, kind } => fail fail_msg("failed to read $p: $kind"),
+    }
+}
+
+pub fn write_file_str(path: str, text: str) needs { std.sys.Fs } fails { AppError } {
+    try {
+        std.sys.write_text(path, text)?
+    } catch {
+        std.sys.IoError { path: p, kind } => fail fail_msg("failed to write $p: $kind"),
+    }
+}
+
+pub fn mkdir_all(path: str) needs { std.sys.Fs } fails { AppError } {
+    try {
+        std.sys.Fs.make_dir_all(path)?
+    } catch {
+        std.sys.IoError { path: p, kind } => fail fail_msg("failed to create dir $p: $kind"),
+    }
+}
+
+pub fn path_exists(path: str) -> bool needs { std.sys.Fs } {
+    try {
+        std.sys.Fs.exists(path)?
+    } catch {
+        std.sys.IoError { .. } => false
+    }
+}
+
+pub fn to_ascii_lower(s: str) -> str {
+    let b = std.bytes.Bytes.with_capacity(s.len())
+    for i in 0..s.len() {
+        let ch = s.byte(i)
+        if ch >= 65u8 && ch <= 90u8 {
+            b.push_byte(ch + 32u8)
+        } else {
+            b.push_byte(ch)
+        }
+    }
+    b.to_str() ?? s.clone()
+}
+
+pub fn to_ascii_upper(s: str) -> str {
+    let b = std.bytes.Bytes.with_capacity(s.len())
+    for i in 0..s.len() {
+        let ch = s.byte(i)
+        if ch >= 97u8 && ch <= 122u8 {
+            b.push_byte(ch - 32u8)
+        } else {
+            b.push_byte(ch)
+        }
+    }
+    b.to_str() ?? s.clone()
+}
+
+pub fn json_escape_raw(s: str) -> str {
+    let b = std.bytes.Bytes.with_capacity(s.len() + 8)
+    for i in 0..s.len() {
+        let ch = s.byte(i)
+        if ch == 34u8 {
+            b.push_str("\\\"")
+        } else if ch == 92u8 {
+            b.push_str("\\\\")
+        } else if ch == 10u8 {
+            b.push_str("\\n")
+        } else if ch == 13u8 {
+            b.push_str("\\r")
+        } else if ch == 9u8 {
+            b.push_str("\\t")
+        } else if ch < 32u8 {
+            let hex = "0123456789abcdef"
+            b.push_str("\\u00")
+            b.push_byte(hex.byte((ch >> 4u8).to_u64()))
+            b.push_byte(hex.byte((ch & 15u8).to_u64()))
+        } else {
+            b.push_byte(ch)
+        }
+    }
+    b.to_str() ?? ""
+}
+
+pub fn json_quote(s: str) -> str {
+    let esc = json_escape_raw(s)
+    "\"$esc\""
+}
+
+pub fn json_get_str(json: str, field: str, fallback: str) -> str {
+    let bytes = std.bytes.of_str(json)
+    try {
+        let cur = std.json.Cursor.new(bytes.view_of())
+        cur.field(field)?.as_str()?
+    } catch {
+        std.json.Bad { .. } => fallback.clone()
+    }
+}
+
+pub fn json_get_bool(json: str, field: str, fallback: bool) -> bool {
+    let bytes = std.bytes.of_str(json)
+    try {
+        let cur = std.json.Cursor.new(bytes.view_of())
+        cur.field(field)?.as_bool()?
+    } catch {
+        std.json.Bad { .. } => fallback
+    }
+}
+
+pub fn json_get_u64(json: str, field: str, fallback: u64) -> u64 {
+    let bytes = std.bytes.of_str(json)
+    try {
+        let cur = std.json.Cursor.new(bytes.view_of())
+        cur.field(field)?.as_u64()?
+    } catch {
+        std.json.Bad { .. } => fallback
+    }
+}
+
+pub fn strip_query_fragment(s: str) -> str {
+    let q = s.find("?") catch { NotFound { .. } => s.len() }
+    let h = s.find("#") catch { NotFound { .. } => s.len() }
+    let end = std.num.min(q, h)
+    s[0..end].clone()
+}
+
+pub fn hex_u32(w: u32) -> str {
+    let hex = "0123456789abcdef"
+    let b = std.bytes.Bytes.with_capacity(8)
+    for shift in 0..8u64 {
+        let amt = (28u64 - shift * 4u64).to_u32()
+        let nib = ((w >> amt) & 15u32).to_u64()
+        b.push_byte(hex.byte(nib))
+    }
+    b.to_str() ?? "00000000"
+}
+
+pub fn find_flag_value(args: Vec<str>, flag: str, fallback: str) -> str {
+    let n = args.len()
+    for i in 0..n {
+        if args[i] == flag && i + 1 < n {
+            return args[i + 1].clone()
+        }
+    }
+    fallback.clone()
+}
+
+pub fn has_flag(args: Vec<str>, flag: str) -> bool {
+    for a in args {
+        if a == flag {
+            return true
+        }
+    }
+    false
+}

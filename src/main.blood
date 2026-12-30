@@ -1,0 +1,152 @@
+namespace igris
+
+fn slice_from(args: Vec<str>, start: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    if start >= args.len() { return out }
+    for i in start..args.len() {
+        out.push(args[i].clone())
+    }
+    out
+}
+
+fn print_help() needs { std.sys.Stdio } {
+    let text = """
+IGRIS (Blood Edition) 0.1.0 — Fast, memory-safe package, media & system CLI in 100% Blood.
+
+Usage:
+  igris doctor
+  igris sources
+  igris search <query> [--online] [--json]
+  igris install <pkg|id|url|file> [--version V] [--sha256 HEX] [--allow-script]
+  igris install-file <path|url> [--sha256 HEX] [--allow-script]
+  igris uninstall <pkg|id>
+  igris upgrade <pkg|id> | --all
+  igris list [--igris-only] [--json]
+  igris info <pkg|id>
+  igris outdated
+  igris sync
+  igris deps <check|tree|why|reverse|cleanup>
+  igris env <path|doctor|clean|get|add-path> [--dry-run]
+  igris sys <info|disk|ports|ps|kill|services|startup|fw|ip|clean>
+  igris db <status|backup [file]|restore <file>>
+  igris profile <list|create|add|remove|show|install|export|import|delete>
+  igris history [--json]
+  igris hash <file>
+  igris fetch <url> [-o file] [-s] [-X METHOD] [-d data] [-H header] [-I] [-f] [--urls file]
+  igris web <query>
+  igris image|pdf|video <search|download> <query|url> [--limit N] [--out dir] [--audio]
+  igris git|js|npm|py|pip|uv|cpp|beru|rs|cargo <args...>
+  igris new <blood|rs|py|js|cpp> <name>
+  igris completions <pwsh|bash|zsh|fish>
+  igris mcp
+  igris self-update
+  igris version
+  igris help
+"""
+    out(text)
+}
+
+fn run_doctor() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    out_line("igris doctor (Blood Edition 0.1.0)")
+    out_line("----------------------------------")
+    out_line("Safety core: 100% pure Blood (FIPS 180-4 SHA-256, Zip-Slip guard, URL guard)")
+    out_line("Database:    ${db_dir()}")
+    let _ = ensure_db() catch { AppError { msg } => { err_line("  [warn] db: $msg") } }
+    out("\n")
+    let _ = run_sources()
+    out("\n")
+    let _ = run_deps(["check"])
+    0u8
+}
+
+fn run_hash(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    if args.len() == 0 {
+        err_line("usage: igris hash <file> | --text <string>")
+        return 2u8
+    }
+    if args[0] == "--text" && args.len() > 1 {
+        let hex = sha256_str(args[1])
+        out_line("$hex  <text>")
+        return 0u8
+    }
+    let hex = try { sha256_file(args[0])? } catch {
+        AppError { msg } => { err_line("igris hash: $msg"); return 1u8 }
+    }
+    out_line("$hex  ${args[0]}")
+    0u8
+}
+
+fn run_history(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let as_json = has_flag(args, "--json")
+    let entries = try { db_load_history()? } catch {
+        AppError { msg } => { err_line("igris history: $msg"); return 1u8 }
+    }
+    if as_json {
+        let items: Vec<str> = []
+        for e in entries { items.push(format_history_jsonl(e)) }
+        out_line("[${std.text.join(items, ",")}]")
+        return 0u8
+    }
+    if entries.len() == 0 {
+        out_line("No history entries yet.")
+        return 0u8
+    }
+    for e in entries {
+        out_line("  [${e.status}] ${e.action} ${e.target} (${e.detail})")
+    }
+    0u8
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() == 0 {
+            print_help()
+            return 0u8
+        }
+        let cmd = args[0]
+        let rest = slice_from(args, 1)
+
+        if cmd == "help" || cmd == "--help" || cmd == "-h" {
+            print_help()
+            return 0u8
+        }
+        if cmd == "version" || cmd == "--version" || cmd == "-V" {
+            out_line("igris 0.1.0 (Blood Edition)")
+            return 0u8
+        }
+        if cmd == "doctor" { return run_doctor() }
+        if cmd == "sources" { return run_sources() }
+        if cmd == "search" { return run_pkg_search(rest) }
+        if cmd == "install" { return run_pkg_install(rest) }
+        if cmd == "install-file" { return run_install_file(rest) }
+        if cmd == "uninstall" { return run_pkg_uninstall(rest) }
+        if cmd == "upgrade" { return run_pkg_upgrade(rest) }
+        if cmd == "list" { return run_pkg_list(rest) }
+        if cmd == "info" { return run_pkg_info(rest) }
+        if cmd == "outdated" { return run_pkg_outdated() }
+        if cmd == "sync" { return run_sync() }
+        if cmd == "deps" { return run_deps(rest) }
+        if cmd == "env" { return run_env(rest) }
+        if cmd == "sys" { return run_sys(rest) }
+        if cmd == "db" { return run_db(rest) }
+        if cmd == "profile" { return run_profile(rest) }
+        if cmd == "history" { return run_history(rest) }
+        if cmd == "hash" { return run_hash(rest) }
+        if cmd == "fetch" { return run_fetch(rest) }
+        if cmd == "web" { return run_web(rest) }
+        if cmd == "image" || cmd == "pdf" || cmd == "video" { return run_media(cmd, rest) }
+        if cmd == "git" || cmd == "js" || cmd == "npm" || cmd == "py" || cmd == "pip" || cmd == "uv" || cmd == "cpp" || cmd == "beru" || cmd == "rs" || cmd == "cargo" {
+            return run_toolchain(cmd, rest)
+        }
+        if cmd == "new" { return run_new(rest) }
+        if cmd == "completions" { return run_completions(rest) }
+        if cmd == "mcp" { return run_mcp() }
+        if cmd == "self-update" {
+            out_line("Check releases at https://github.com/KnightShadows/The-Red-Blood/releases")
+            return 0u8
+        }
+        err_line("unknown command: $cmd (try: igris help)")
+        2u8
+    }
+}
