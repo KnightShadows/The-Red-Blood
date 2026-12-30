@@ -1,33 +1,78 @@
 namespace itrb
 
+/// Extracts image URLs from an Openverse JSON response (`"results":[{"url":"..."}]`).
+pub fn extract_openverse_urls(json: str, max_count: u64) -> Vec<str> {
+    let urls: Vec<str> = []
+    let key = "\"url\":\""
+    let start_pos: u64 = 0
+    loop (pos: u64 = start_pos) {
+        if urls.len() >= max_count { break }
+        let idx = json.find_from(key, pos) catch { NotFound { .. } => break }
+        let val_start = idx + key.len()
+        let val_end = json.find_from("\"", val_start) catch { NotFound { .. } => break }
+        let u = json[val_start..val_end].clone()
+        // Skip API metadata links (landing/thumb/detail/related) and keep direct image URLs.
+        if (u.starts_with("http://") || u.starts_with("https://"))
+            && !u.contains("api.openverse.org/")
+            && validate_url(u)
+        {
+            urls.push(u)
+        }
+        continue(val_end + 1)
+    }
+    urls
+}
+
+fn download_url_to_dir(url: str, out_dir: str, fallback_name: str) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    if !validate_url(url) {
+        err_line("itrb: skipped invalid URL: $url")
+        return false
+    }
+    let clean = strip_query_fragment(url)
+    let parts = clean.split("/")
+    let raw_name = if parts.len() > 0 && !parts[parts.len() - 1].is_empty() {
+        parts[parts.len() - 1]
+    } else {
+        fallback_name
+    }
+    let fname = sanitize_filename(raw_name)
+    let dest = std.path.join(out_dir, fname)
+    let fargs: Vec<str> = ["-s", "-f", url.clone(), "-o", dest.clone()]
+    if run_fetch(fargs) == 0u8 {
+        out_line("  [ok] $dest")
+        true
+    } else {
+        err_line("  [fail] $url")
+        false
+    }
+}
+
 pub fn run_media(kind: str, args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     if args.len() == 0 {
-        err_line("usage: igris $kind <search|download> <query|url> [--limit N] [--out dir] [--audio]")
+        err_line("usage: itrb $kind <search|download> <query|url> [--limit N] [--out dir] [--audio] [--json]")
         return 2u8
     }
     let sub = args[0]
     if args.len() < 2 {
-        err_line("usage: igris $kind $sub <query|url>")
+        err_line("usage: itrb $kind $sub <query|url>")
         return 2u8
     }
     let target = args[1].clone()
     let out_dir = find_flag_value(args, "--out", "${kind}s")
-    let limit = find_flag_value(args, "--limit", "5")
+    let limit_str = find_flag_value(args, "--limit", "5")
+    let limit_n = std.num.parse_u64(limit_str) ?? 5u64
     let audio_only = has_flag(args, "--audio")
+    let as_json = has_flag(args, "--json")
 
     if kind == "video" && sub == "download" {
-        try { mkdir_all(out_dir)? } catch { AppError { msg } => { err_line("igris video: $msg"); return 1u8 } }
+        try { mkdir_all(out_dir)? } catch { AppError { msg } => { err_line("itrb video: $msg"); return 1u8 } }
         if !validate_url(target) {
-            err_line("igris video: invalid URL: $target")
+            err_line("itrb video: invalid URL: $target")
             return 1u8
         }
         let lower = to_ascii_lower(strip_query_fragment(target))
         if lower.ends_with(".mp4") || lower.ends_with(".webm") || lower.ends_with(".mkv") {
-            let parts = lower.split("/")
-            let fname = sanitize_filename(parts[parts.len() - 1])
-            let dest = std.path.join(out_dir, fname)
-            let fargs: Vec<str> = [target, "-o", dest, "-f"]
-            return run_fetch(fargs)
+            return if download_url_to_dir(target, out_dir, "video.mp4") { 0u8 } else { 1u8 }
         }
         if find_program("yt-dlp") is .Some(_) {
             let yargs: Vec<str> = ["-P", out_dir]
@@ -38,7 +83,7 @@ pub fn run_media(kind: str, args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.F
             }
             yargs.push(target)
             let res = try { run_prog("yt-dlp", move yargs, "", 600000u64)? } catch {
-                AppError { msg } => { err_line("igris video: $msg"); return 1u8 }
+                AppError { msg } => { err_line("itrb video: $msg"); return 1u8 }
             }
             out(res.stdout)
             return exit_code_of(res.status)
@@ -48,22 +93,65 @@ pub fn run_media(kind: str, args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.F
     }
 
     if kind == "pdf" && sub == "download" && (target.starts_with("http://") || target.starts_with("https://")) {
-        try { mkdir_all(out_dir)? } catch { AppError { msg } => { err_line("igris pdf: $msg"); return 1u8 } }
-        let parts = strip_query_fragment(target).split("/")
-        let fname = sanitize_filename(parts[parts.len() - 1])
-        let dest = std.path.join(out_dir, fname)
-        let fargs: Vec<str> = [target, "-o", dest, "-f"]
-        return run_fetch(fargs)
+        try { mkdir_all(out_dir)? } catch { AppError { msg } => { err_line("itrb pdf: $msg"); return 1u8 } }
+        return if download_url_to_dir(target, out_dir, "document.pdf") { 0u8 } else { 1u8 }
+    }
+
+    if kind == "image" && sub == "download" {
+        try { mkdir_all(out_dir)? } catch { AppError { msg } => { err_line("itrb image: $msg"); return 1u8 } }
+        if target.starts_with("http://") || target.starts_with("https://") {
+            return if download_url_to_dir(target, out_dir, "image.jpg") { 0u8 } else { 1u8 }
+        }
+        let q = target.replace(" ", "+")
+        let api_url = "https://api.openverse.org/v1/images/?q=$q&page_size=$limit_n"
+        let curl_bin = if is_windows() { "curl.exe" } else { "curl" }
+        let cargs: Vec<str> = ["-L", "-sS", api_url]
+        let res = try { run_prog(curl_bin, move cargs, "", 60000u64)? } catch {
+            AppError { msg } => { err_line("itrb image download: $msg"); return 1u8 }
+        }
+        let urls = extract_openverse_urls(res.stdout, limit_n)
+        if urls.len() == 0 {
+            err_line("itrb image download: no image URLs found for '$target'")
+            return 1u8
+        }
+        out_line("Downloading ${urls.len()} image(s) to $out_dir...")
+        let ok_count: u64 = 0
+        for i in 0..urls.len() {
+            if download_url_to_dir(urls[i], out_dir, "image_${i + 1}.jpg") {
+                ok_count += 1
+            }
+        }
+        out_line("Downloaded $ok_count/${urls.len()} image(s) into $out_dir")
+        return if ok_count > 0 { 0u8 } else { 1u8 }
     }
 
     let q = target.replace(" ", "+")
     let url = if kind == "image" {
-        "https://api.openverse.org/v1/images/?q=$q&page_size=$limit"
+        "https://api.openverse.org/v1/images/?q=$q&page_size=$limit_n"
     } else if kind == "pdf" {
-        "https://export.arxiv.org/api/query?search_query=all:$q&max_results=$limit"
+        "https://export.arxiv.org/api/query?search_query=all:$q&max_results=$limit_n"
     } else {
         "https://api.duckduckgo.com/?q=$q+video&format=json"
     }
+
+    if kind == "image" && sub == "search" && !as_json {
+        let curl_bin = if is_windows() { "curl.exe" } else { "curl" }
+        let cargs: Vec<str> = ["-L", "-sS", url]
+        let res = try { run_prog(curl_bin, move cargs, "", 60000u64)? } catch {
+            AppError { msg } => { err_line("itrb image search: $msg"); return 1u8 }
+        }
+        let urls = extract_openverse_urls(res.stdout, limit_n)
+        if urls.len() == 0 {
+            out_line("No images found for '$target'")
+            return 0u8
+        }
+        out_line("Found ${urls.len()} image(s) for '$target' (tip: use `itrb image download \"$target\" --limit $limit_n --out images`):")
+        for i in 0..urls.len() {
+            out_line("  ${i + 1}. ${urls[i]}")
+        }
+        return 0u8
+    }
+
     let fargs: Vec<str> = ["-s", url]
     run_fetch(fargs)
 }

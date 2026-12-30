@@ -61,3 +61,11 @@ test "strip_query_fragment cleans URLs" {
     assert strip_query_fragment("https://example.com/a.zip?token=1#top") == "https://example.com/a.zip"
     assert strip_query_fragment("https://example.com/a.zip") == "https://example.com/a.zip"
 }
+
+test "extract_openverse_urls extracts direct image URLs and skips API links" {
+    let sample = "{\"results\":[{\"url\":\"https://live.staticflickr.com/1/a.jpg\",\"thumbnail\":\"https://api.openverse.org/v1/images/x/thumb/\"},{\"url\":\"https://live.staticflickr.com/2/b.jpg\"}]}"
+    let urls = extract_openverse_urls(sample, 5u64)
+    assert urls.len() == 2
+    assert urls[0] == "https://live.staticflickr.com/1/a.jpg"
+    assert urls[1] == "https://live.staticflickr.com/2/b.jpg"
+}
