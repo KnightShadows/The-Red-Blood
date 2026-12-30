@@ -30,7 +30,6 @@ dist/
 .blood-anything-selftest/
 selftest-tmp/
 .ba-*.json
-install.ps1
 
 # ITRB (Igris The Red Blood) build artifacts
 itrb
