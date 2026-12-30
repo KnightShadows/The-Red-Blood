@@ -1,4 +1,4 @@
-namespace igris
+namespace itrb
 
 test "package record JSONL round-trip" {
     let rec = PackageRecord {

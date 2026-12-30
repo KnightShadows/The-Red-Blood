@@ -1,4 +1,4 @@
-namespace igris
+namespace itrb
 
 /// Minimal stdio JSON-RPC 2.0 MCP server exposing Igris capabilities to AI agents.
 pub fn run_mcp() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio } {
@@ -17,7 +17,7 @@ pub fn run_mcp() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Stdio } {
             let id = json_get_u64(line, "id", 0)
             let method = json_get_str(line, "method", "")
             if method == "initialize" {
-                out_line("{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"igris-blood\",\"version\":\"0.1.0\"}}}")
+                out_line("{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"itrb\",\"version\":\"0.1.0\"}}}")
             } else if method == "tools/list" {
                 out_line("{\"jsonrpc\":\"2.0\",\"id\":$id,\"result\":{\"tools\":[{\"name\":\"igris_hash\",\"description\":\"Compute FIPS 180-4 SHA-256 hash of a file\"},{\"name\":\"igris_sources\",\"description\":\"List detected package managers and sources\"},{\"name\":\"igris_validate_url\",\"description\":\"Validate an HTTP/HTTPS URL safely\"}]}}")
             } else if method == "tools/call" {

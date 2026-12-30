@@ -1,5 +1,5 @@
 Package {
-    name: "igris"
-    entry: "igris.main"
+    name: "itrb"
+    entry: "itrb.main"
     version: "0.1.0"
 }

@@ -1,4 +1,4 @@
-namespace igris
+namespace itrb
 
 fn slice_from(args: Vec<str>, start: u64) -> Vec<str> {
     let out: Vec<str> = []
@@ -11,43 +11,43 @@ fn slice_from(args: Vec<str>, start: u64) -> Vec<str> {
 
 fn print_help() needs { std.sys.Stdio } {
     let text = """
-IGRIS (Blood Edition) 0.1.0 — Fast, memory-safe package, media & system CLI in 100% Blood.
+itrb 0.1.0 — Igris The Red Blood (100% pure Blood package, media & system CLI).
 
 Usage:
-  igris doctor
-  igris sources
-  igris search <query> [--online] [--json]
-  igris install <pkg|id|url|file> [--version V] [--sha256 HEX] [--allow-script]
-  igris install-file <path|url> [--sha256 HEX] [--allow-script]
-  igris uninstall <pkg|id>
-  igris upgrade <pkg|id> | --all
-  igris list [--igris-only] [--json]
-  igris info <pkg|id>
-  igris outdated
-  igris sync
-  igris deps <check|tree|why|reverse|cleanup>
-  igris env <path|doctor|clean|get|add-path> [--dry-run]
-  igris sys <info|disk|ports|ps|kill|services|startup|fw|ip|clean>
-  igris db <status|backup [file]|restore <file>>
-  igris profile <list|create|add|remove|show|install|export|import|delete>
-  igris history [--json]
-  igris hash <file>
-  igris fetch <url> [-o file] [-s] [-X METHOD] [-d data] [-H header] [-I] [-f] [--urls file]
-  igris web <query>
-  igris image|pdf|video <search|download> <query|url> [--limit N] [--out dir] [--audio]
-  igris git|js|npm|py|pip|uv|cpp|beru|rs|cargo <args...>
-  igris new <blood|rs|py|js|cpp> <name>
-  igris completions <pwsh|bash|zsh|fish>
-  igris mcp
-  igris self-update
-  igris version
-  igris help
+  itrb doctor
+  itrb sources
+  itrb search <query> [--online] [--json]
+  itrb install <pkg|id|url|file> [--version V] [--sha256 HEX] [--allow-script]
+  itrb install-file <path|url> [--sha256 HEX] [--allow-script]
+  itrb uninstall <pkg|id>
+  itrb upgrade <pkg|id> | --all
+  itrb list [--igris-only] [--json]
+  itrb info <pkg|id>
+  itrb outdated
+  itrb sync
+  itrb deps <check|tree|why|reverse|cleanup>
+  itrb env <path|doctor|clean|get|add-path> [--dry-run]
+  itrb sys <info|disk|ports|ps|kill|services|startup|fw|ip|clean>
+  itrb db <status|backup [file]|restore <file>>
+  itrb profile <list|create|add|remove|show|install|export|import|delete>
+  itrb history [--json]
+  itrb hash <file> | --text <string>
+  itrb fetch <url> [-o file] [-s] [-X METHOD] [-d data] [-H header] [-I] [-f] [--urls file]
+  itrb web <query>
+  itrb image|pdf|video <search|download> <query|url> [--limit N] [--out dir] [--audio]
+  itrb git|js|npm|py|pip|uv|cpp|beru|rs|cargo <args...>
+  itrb new <blood|rs|py|js|cpp> <name>
+  itrb completions <pwsh|bash|zsh|fish>
+  itrb mcp
+  itrb self-update
+  itrb version
+  itrb help
 """
     out(text)
 }
 
 fn run_doctor() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
-    out_line("igris doctor (Blood Edition 0.1.0)")
+    out_line("itrb doctor (Igris The Red Blood 0.1.0)")
     out_line("----------------------------------")
     out_line("Safety core: 100% pure Blood (FIPS 180-4 SHA-256, Zip-Slip guard, URL guard)")
     out_line("Database:    ${db_dir()}")
@@ -61,7 +61,7 @@ fn run_doctor() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.
 
 fn run_hash(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
     if args.len() == 0 {
-        err_line("usage: igris hash <file> | --text <string>")
+        err_line("usage: itrb hash <file> | --text <string>")
         return 2u8
     }
     if args[0] == "--text" && args.len() > 1 {
@@ -112,7 +112,7 @@ pub fn main() -> u8 {
             return 0u8
         }
         if cmd == "version" || cmd == "--version" || cmd == "-V" {
-            out_line("igris 0.1.0 (Blood Edition)")
+            out_line("itrb 0.1.0 (Igris The Red Blood)")
             return 0u8
         }
         if cmd == "doctor" { return run_doctor() }
@@ -146,7 +146,7 @@ pub fn main() -> u8 {
             out_line("Check releases at https://github.com/KnightShadows/The-Red-Blood/releases")
             return 0u8
         }
-        err_line("unknown command: $cmd (try: igris help)")
+        err_line("unknown command: $cmd (try: itrb help)")
         2u8
     }
 }

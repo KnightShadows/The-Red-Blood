@@ -1,4 +1,4 @@
-namespace igris
+namespace itrb
 
 pub fn db_dir() -> str needs { std.sys.Env } {
     std.path.join(igris_dir(), "blood_db")

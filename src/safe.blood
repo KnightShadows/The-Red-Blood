@@ -1,4 +1,4 @@
-namespace igris
+namespace itrb
 
 /// Strict URL validation (pure Blood port of `igris-safe::guards::validate_url`).
 /// Allows only http/https schemes and rejects control chars, spaces, quotes, and angle brackets.

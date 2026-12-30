@@ -32,6 +32,8 @@ selftest-tmp/
 .ba-*.json
 install.ps1
 
-# Igris Blood build artifacts
+# ITRB (Igris The Red Blood) build artifacts
+itrb
+itrb.exe
 igris
 igris.exe

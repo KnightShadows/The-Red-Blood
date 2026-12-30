@@ -1,4 +1,4 @@
-namespace igris
+namespace itrb
 
 pub fn run_install_file(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     if args.len() == 0 {

@@ -19,42 +19,42 @@ The original [Igris](https://github.com/KnightShadows/Igris) combined C++20, a s
 ## Quick Start
 
 ```sh
-igris doctor
-igris sources
-igris search ripgrep --online
-igris install Microsoft.VisualStudioCode
-igris hash path/to/file.exe
-igris deps check
-igris env doctor --dry-run
-igris profile create developer "Dev environment"
-igris fetch -s https://api.github.com/zen
-igris mcp
+itrb doctor
+itrb sources
+itrb search ripgrep --online
+itrb install Microsoft.VisualStudioCode
+itrb hash path/to/file.exe
+itrb deps check
+itrb env doctor --dry-run
+itrb profile create developer "Dev environment"
+itrb fetch -s https://api.github.com/zen
+itrb mcp
 ```
 
 ## Commands
 
 | Command | Description |
 | --- | --- |
-| `igris doctor` | Health check for safety core, DB, package sources, and runtimes |
-| `igris sources` | Auto-detect `winget`/`scoop`/`choco`/`brew`/`apt`/`dnf`/`pacman`/`flatpak` + GitHub |
-| `igris search <query> [--online]` | Search system package manager with GitHub API fallback |
-| `igris install <pkg\|url\|file>` | Install & track packages, URLs, or local installers |
-| `igris install-file <path\|url>` | Safe installer runner (`.msi`/`.exe`/`.zip`/`.ps1`/`.sh`, `--sha256`, `--allow-script`) |
-| `igris uninstall\|upgrade\|list\|info\|outdated\|sync` | Full package lifecycle & JSONL tracking database |
-| `igris deps <check\|tree\|why\|reverse\|cleanup>` | System runtime scanner (protects pre-existing runtimes) |
-| `igris env <path\|doctor\|clean\|get\|add-path>` | Cross-platform `PATH` auditor (`--dry-run`) |
-| `igris sys <info\|disk\|ports\|ps\|kill\|services\|startup\|fw\|ip\|clean>` | System utilities |
-| `igris db <status\|backup\|restore>` | Local package/history database management |
-| `igris profile <list\|create\|add\|remove\|show\|install\|export\|import\|delete>` | Reproducible JSON profiles |
-| `igris history [--json]` | Operation history log |
-| `igris hash <file>` | Pure-Blood FIPS 180-4 SHA-256 file hash |
-| `igris fetch <url> [opts]` | HTTP/HTTPS CLI (safe URL validation, batch `--urls`, `-o`, `-X`, `-d`, `-H`, `-I`, `-f`) |
-| `igris web <query>` | DuckDuckGo Instant Answer lookup |
-| `igris image\|pdf\|video <search\|download>` | Media search & download (Openverse, arXiv, direct URLs, `yt-dlp`) |
-| `igris git\|js\|npm\|py\|pip\|uv\|cpp\|beru\|rs\|cargo` | Fastest ecosystem runner (`bun`/`uv`/`beru`/`cargo`) |
-| `igris new <blood\|rs\|py\|js\|cpp> <name>` | Project scaffolder |
-| `igris completions <pwsh\|bash\|zsh\|fish>` | Shell tab-completion generator |
-| `igris mcp` | Stdio JSON-RPC 2.0 MCP server for AI agents |
+| `itrb doctor` | Health check for safety core, DB, package sources, and runtimes |
+| `itrb sources` | Auto-detect `winget`/`scoop`/`choco`/`brew`/`apt`/`dnf`/`pacman`/`flatpak` + GitHub |
+| `itrb search <query> [--online]` | Search system package manager with GitHub API fallback |
+| `itrb install <pkg\|url\|file>` | Install & track packages, URLs, or local installers |
+| `itrb install-file <path\|url>` | Safe installer runner (`.msi`/`.exe`/`.zip`/`.ps1`/`.sh`, `--sha256`, `--allow-script`) |
+| `itrb uninstall\|upgrade\|list\|info\|outdated\|sync` | Full package lifecycle & JSONL tracking database |
+| `itrb deps <check\|tree\|why\|reverse\|cleanup>` | System runtime scanner (protects pre-existing runtimes) |
+| `itrb env <path\|doctor\|clean\|get\|add-path>` | Cross-platform `PATH` auditor (`--dry-run`) |
+| `itrb sys <info\|disk\|ports\|ps\|kill\|services\|startup\|fw\|ip\|clean>` | System utilities |
+| `itrb db <status\|backup\|restore>` | Local package/history database management |
+| `itrb profile <list\|create\|add\|remove\|show\|install\|export\|import\|delete>` | Reproducible JSON profiles |
+| `itrb history [--json]` | Operation history log |
+| `itrb hash <file>` | Pure-Blood FIPS 180-4 SHA-256 file hash |
+| `itrb fetch <url> [opts]` | HTTP/HTTPS CLI (safe URL validation, batch `--urls`, `-o`, `-X`, `-d`, `-H`, `-I`, `-f`) |
+| `itrb web <query>` | DuckDuckGo Instant Answer lookup |
+| `itrb image\|pdf\|video <search\|download>` | Media search & download (Openverse, arXiv, direct URLs, `yt-dlp`) |
+| `itrb git\|js\|npm\|py\|pip\|uv\|cpp\|beru\|rs\|cargo` | Fastest ecosystem runner (`bun`/`uv`/`beru`/`cargo`) |
+| `itrb new <blood\|rs\|py\|js\|cpp> <name>` | Project scaffolder |
+| `itrb completions <pwsh\|bash\|zsh\|fish>` | Shell tab-completion generator |
+| `itrb mcp` | Stdio JSON-RPC 2.0 MCP server for AI agents |
 
 ## Project Layout
 
@@ -91,7 +91,7 @@ Requires Blood `0.0.25+`:
 blood check
 blood lint
 blood test --engine native
-blood build igris.main -o igris.exe
+blood build itrb.main -o itrb.exe
 ```
 
 ## License

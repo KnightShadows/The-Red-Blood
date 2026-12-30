@@ -1,4 +1,4 @@
-namespace igris
+namespace itrb
 
 test "validate_url accepts http/https and rejects unsafe inputs" {
     assert validate_url("https://github.com/KnightShadows/Igris")

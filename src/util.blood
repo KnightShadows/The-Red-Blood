@@ -1,4 +1,4 @@
-namespace igris
+namespace itrb
 
 pub fn fail_msg(msg: str) -> AppError {
     AppError { msg: msg.clone() }
@@ -49,7 +49,7 @@ pub fn home_dir() -> str needs { std.sys.Env } {
 }
 
 pub fn igris_dir() -> str needs { std.sys.Env } {
-    std.path.join(home_dir(), ".igris")
+    std.path.join(home_dir(), ".itrb")
 }
 
 pub fn run_shell(cmd_line: str, cwd: str, timeout_ms: u64) -> std.sys.Output needs { std.sys.Env, std.sys.Process } fails { AppError } {

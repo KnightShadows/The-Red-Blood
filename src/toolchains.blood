@@ -1,4 +1,4 @@
-namespace igris
+namespace itrb
 
 fn run_passthrough(bin: str, args: Vec<str>) -> u8 needs { std.sys.Process, std.sys.Stdio } {
     let res = try { run_prog(bin, args.clone(), "", 300000u64)? } catch {
