@@ -8,6 +8,14 @@
   <em>Intelligent cross-platform package, media, safety, and system management CLI — zero C++, zero separate Rust DLL, zero external dependencies.</em>
 </p>
 
+<p align="center">
+  <a href="assets/itrb-intro.mp4">
+    <img src="assets/itrb-poster.png" width="840" alt="Watch the itrb introductory video (1080p, 45s)">
+  </a>
+  <br>
+  <sub><b>&#9654; Watch the 1080p introductory video</b> (<code>assets/itrb-intro.mp4</code> &mdash; 45s, Full HD with original soundtrack)</sub>
+</p>
+
 ## Why Blood?
 
 The original [Igris](https://github.com/KnightShadows/Igris) combined C++20, a separate Rust `igris-safe` shared library, and SQLite. **The Red Blood** unifies the entire project into a **single memory-safe Blood binary**:
