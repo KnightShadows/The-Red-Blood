@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" width="1200" height="460" role="img" aria-label="Blood Anything">
+  <defs>
+    <!-- Soft atmospheric crimson glow behind the drop (no hard oval edge) -->
+    <radialGradient id="ambientGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#e11d48" stop-opacity="0.28"/>
+      <stop offset="48%" stop-color="#9f1239" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Sculpted wet arterial liquid drop gradient -->
+    <radialGradient id="dropBody" cx="35%" cy="40%" r="65%">
+      <stop offset="0%" stop-color="#ff3b5c"/>
+      <stop offset="32%" stop-color="#d81034"/>
+      <stop offset="70%" stop-color="#87061d"/>
+      <stop offset="100%" stop-color="#3c020c"/>
+    </radialGradient>
+
+    <!-- Unified liquid gradient for letters + attached drips -->
+    <linearGradient id="letterBlood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff3d5c"/>
+      <stop offset="38%" stop-color="#e11d48"/>
+      <stop offset="74%" stop-color="#a30b27"/>
+      <stop offset="100%" stop-color="#610314"/>
+    </linearGradient>
+
+    <!-- Secondary wordmark gradient -->
+    <linearGradient id="subBlood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff2e52"/>
+      <stop offset="50%" stop-color="#cc1236"/>
+      <stop offset="100%" stop-color="#6b0416"/>
+    </linearGradient>
+
+    <!-- Wet specular reflection -->
+    <linearGradient id="wetGloss" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0%" stop-color="#fff1f2" stop-opacity="0.88"/>
+      <stop offset="45%" stop-color="#fda4af" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#e11d48" stop-opacity="0"/>
+    </linearGradient>
+
+    <filter id="dropShadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000000" flood-opacity="0.65"/>
+    </filter>
+    <filter id="softBlur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="2.5"/>
+    </filter>
+    <filter id="glowBlur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="24"/>
+    </filter>
+  </defs>
+
+  <!-- Sleek dark obsidian canvas -->
+  <rect x="0" y="0" width="1200" height="460" rx="28" fill="#101014"/>
+  <rect x="1" y="1" width="1198" height="458" rx="27" fill="none" stroke="#2c141b" stroke-width="2"/>
+
+  <!-- Soft blurred crimson ambiance (no hard edge) -->
+  <ellipse cx="220" cy="230" rx="190" ry="180" fill="url(#ambientGlow)" filter="url(#glowBlur)"/>
+
+  <!-- ==================== LEFT: REALISTIC DRIPPING BLOOD DROP ==================== -->
+  <g transform="translate(88, 22)" filter="url(#dropShadow)">
+    <path d="M132 10
+             C126 70 36 154 36 226
+             C36 278 66 312 88 320
+             C93 322 93 340 88 352
+             C85 360 89 368 95 368
+             C101 368 105 360 102 351
+             C99 341 102 325 110 326
+             C117 326 118 354 114 378
+             C111 395 119 406 132 406
+             C145 406 153 395 150 378
+             C146 354 148 326 155 325
+             C162 324 165 338 163 349
+             C161 358 165 365 171 365
+             C177 365 181 358 177 348
+             C174 338 175 321 184 316
+             C208 302 228 270 228 226
+             C228 154 138 70 132 10 Z"
+          fill="url(#dropBody)"/>
+
+    <!-- Deep right-hemisphere liquid shadow -->
+    <path d="M132 28 C178 96 214 162 214 226 C214 274 188 304 156 316 C196 300 220 268 220 224 C220 158 174 88 132 28 Z"
+          fill="#1a0106" opacity="0.62"/>
+
+    <!-- Curved wet studio softbox reflection -->
+    <path d="M100 134 C72 174 58 214 62 254 C64 264 73 266 76 256 C80 222 88 182 110 144 C114 135 106 127 100 134 Z"
+          fill="url(#wetGloss)" filter="url(#softBlur)"/>
+    <!-- Crisp bright pinpoint glint -->
+    <ellipse cx="82" cy="280" rx="8" ry="12" transform="rotate(-18 82 280)" fill="#fff1f2" opacity="0.62"/>
+
+    <!-- Right Fresnel counter-light -->
+    <path d="M196 204 C204 232 202 262 188 284" fill="none" stroke="#ff758f" stroke-opacity="0.48" stroke-width="5" stroke-linecap="round"/>
+
+    <!-- Falling detached beads -->
+    <ellipse cx="132" cy="422" rx="5.5" ry="7.5" fill="#d81034"/>
+    <ellipse cx="95" cy="381" rx="3.8" ry="5" fill="#a30b27"/>
+  </g>
+
+  <!-- ==================== RIGHT: EXACT-ALIGNED WORDMARK + FUSED DRIPS ==================== -->
+  <g filter="url(#dropShadow)">
+    <!-- Subtle drip silhouettes tucked seamlessly right into BLOOD's exact baseline (y=242) -->
+    <!-- text box spans x=362..1082 (width=720) -->
+    <g fill="#730419">
+      <!-- Under B -->
+      <path d="M398 234 L414 234 C414 252 419 260 419 268 C419 275 413 280 406 280 C399 280 393 275 393 268 C393 260 398 252 398 234 Z"/>
+      <!-- Under L -->
+      <path d="M542 234 L556 234 C556 248 560 254 560 261 C560 267 555 272 549 272 C543 272 538 267 538 261 C538 254 542 248 542 234 Z"/>
+      <!-- Under first O -->
+      <path d="M688 234 L708 234 C708 260 714 270 714 282 C714 291 707 298 698 298 C689 298 682 291 682 282 C682 270 688 260 688 234 Z"/>
+      <!-- Under second O -->
+      <path d="M842 234 L858 234 C858 252 863 260 863 268 C863 275 857 280 850 280 C843 280 837 275 837 268 C837 260 842 252 842 234 Z"/>
+      <!-- Under D (signature long drip) -->
+      <path d="M982 234 L1000 234 C1000 272 1007 286 1007 300 C1007 310 1000 317 991 317 C982 317 975 310 975 300 C975 286 982 272 982 234 Z"/>
+      <ellipse cx="991" cy="331" rx="5" ry="6.5" fill="#9b0822"/>
+    </g>
+
+    <!-- Primary wordmark: BLOOD (exact fixed box width via textLength) -->
+    <text x="362" y="242"
+          textLength="720"
+          lengthAdjust="spacingAndGlyphs"
+          font-family="'Impact', 'Arial Black', 'Segoe UI Black', sans-serif"
+          font-size="228"
+          font-weight="900"
+          fill="url(#letterBlood)">BLOOD</text>
+
+    <!-- Crisp subtle highlight stroke along top edge of BLOOD -->
+    <text x="362" y="240"
+          textLength="720"
+          lengthAdjust="spacingAndGlyphs"
+          font-family="'Impact', 'Arial Black', 'Segoe UI Black', sans-serif"
+          font-size="228"
+          font-weight="900"
+          fill="none"
+          stroke="#ff99ab"
+          stroke-opacity="0.22"
+          stroke-width="2">BLOOD</text>
+
+    <!-- Drips fused seamlessly right into ANYTHING's exact baseline (y=380) -->
+    <g fill="#6b0416">
+      <path d="M388 372 L400 372 C400 386 404 392 404 398 C404 404 400 408 394 408 C388 408 384 404 384 398 C384 392 388 386 388 372 Z"/>
+      <path d="M476 372 L488 372 C488 384 491 389 491 394 C491 399 487 403 482 403 C477 403 473 399 473 394 C473 389 476 384 476 372 Z"/>
+      <path d="M642 372 L656 372 C656 392 661 400 661 408 C661 415 655 420 649 420 C643 420 637 415 637 408 C637 400 642 392 642 372 Z"/>
+      <path d="M748 372 L760 372 C760 384 763 390 763 395 C763 400 759 404 754 404 C749 404 745 400 745 395 C745 390 748 384 748 372 Z"/>
+      <path d="M846 372 L858 372 C858 390 862 398 862 405 C862 411 857 416 852 416 C847 416 842 411 842 405 C842 398 846 390 846 372 Z"/>
+      <path d="M944 372 L956 372 C956 386 959 392 959 398 C959 403 955 407 950 407 C945 407 941 403 941 398 C941 392 944 386 944 372 Z"/>
+      <path d="M1044 372 L1058 372 C1058 392 1063 400 1063 408 C1063 414 1057 419 1051 419 C1045 419 1039 414 1039 408 C1039 400 1044 392 1044 372 Z"/>
+    </g>
+
+    <!-- Secondary wordmark: ANYTHING (aligned strictly to x=362..1082) -->
+    <text x="362" y="380"
+          textLength="720"
+          lengthAdjust="spacingAndGlyphs"
+          font-family="'Impact', 'Arial Black', 'Segoe UI Black', sans-serif"
+          font-size="130"
+          font-weight="900"
+          fill="url(#subBlood)">ANYTHING</text>
+  </g>
+</svg>

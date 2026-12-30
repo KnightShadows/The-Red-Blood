@@ -1,10 +1,16 @@
 <p align="center">
-  <img src="assets/logo.png" width="144" height="144" alt="Blood Anything logo">
+  <img src="assets/logo-banner.png" width="640" alt="Blood Anything">
 </p>
 
-<h1 align="center">Blood Anything</h1>
-
 <p align="center"><b>Differential migration and verification harness for porting code to Blood.</b></p>
+
+<p align="center">
+  <a href="assets/blood-anything-demo.mp4">
+    <img src="assets/blood-anything-poster.png" width="840" alt="Watch the Blood Anything launch video (1080p, 58s)">
+  </a>
+  <br>
+  <sub><b>&#9654; Watch the 1080p launch film</b> (<code>assets/blood-anything-demo.mp4</code> &mdash; 58s, Full HD with original soundtrack)</sub>
+</p>
 
 **Blood Anything** is a fast, local-first CLI tool and coding-agent skill written in **100% Blood**. It helps you migrate functions from **Rust**, **Python**, and **TypeScript/JavaScript** into the [Blood](https://github.com/anomalyco/blood) language with deterministic replay, hash-accelerated diffing, and SplitMix64 differential fuzzing.
 
